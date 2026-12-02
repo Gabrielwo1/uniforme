@@ -6,9 +6,10 @@
  2. FRESTAS JUNTO À GOLA: 1–3 px transparentes (ou duas orlas semitransparentes sobrepostas)
     entre a gola e a pele ou o ombro, por onde se via o fundo; e, na ponta esquerda, restos
     claros da camisola da foto e um degrau no bordo de fora da banda.
- 3. BRAÇOS ACIMA: o braço acabava uns px abaixo do punho e via-se uma linha clara entre os dois.
-    Cada braço (frente e verso) sobe SOBE px e entra por baixo do punho. São peças soltas na
-    imagem do jogador, por isso nada mais se mexe.
+ 3. BRAÇOS NO ENCAIXE: o braço acabava uns px abaixo do punho e via-se uma linha clara entre os
+    dois; cada um (frente e verso) sobe SOBE px e entra por baixo do punho. Nas costas entram
+    também PARA_DENTRO px, para não sobrarem pelo lado de fora. São peças soltas na imagem do
+    jogador, por isso nada mais se mexe.
 
 Idempotente: 1 e 2 dão o mesmo resultado se repetidos, e 3 copia os braços SEMPRE da revisão
 REF_BRACOS (antes de subirem), nunca da imagem atual.
@@ -25,6 +26,9 @@ RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 J = f'{RAIZ}/public/moldes/jog'
 REF_BRACOS = '3e5f7a8'  # jogador-*.png com os braços na posição original
 SOBE = 10
+# px que cada braço (esq, dir do ecrã) entra para o lado do corpo. Nas costas o braço sobrava
+# para fora do canto do punho (cliente, 2026-12-02); assim fica uns px para dentro, como na frente
+PARA_DENTRO = {'frente': (0, 0), 'verso': (8, 11)}
 # janelas (x0, x1, y0, y1) onde, no jogador, só há braço e mão
 BRACOS = {
     'frente': [(300, 560, 700, 1460), (930, 1180, 700, 1460)],
@@ -124,15 +128,16 @@ def selar_interior_dir(gola, jog):
 
 def subir_bracos(lado, jog):
     ref = ler(f'jogador-{lado}.png', REF_BRACOS)
-    for x0, x1, y0, y1 in BRACOS[lado]:
-        jog[y0:y1, x0:x1] = ref[y0 + SOBE:y1 + SOBE, x0:x1]
+    for (x0, x1, y0, y1), dentro, sentido in zip(BRACOS[lado], PARA_DENTRO[lado], (1, -1)):
+        dx = sentido * dentro
+        jog[y0:y1, x0:x1] = ref[y0 + SOBE:y1 + SOBE, x0 - dx:x1 - dx]
     return jog
 
 
 def main():
     for lado in ('frente', 'verso'):
         gravar(f'jogador-{lado}.png', subir_bracos(lado, ler(f'jogador-{lado}.png')))
-        print(f'braços {lado}: sobem {SOBE}px')
+        print(f'braços {lado}: sobem {SOBE}px, para dentro {PARA_DENTRO[lado]}')
     gola = tirar_ganchos(ler('vestida-gola-frente.png'))
     jog, cam = ler('jogador-frente.png'), ler('vestida-camisola-frente.png')
     alisar_ponta_esq(gola, jog)
