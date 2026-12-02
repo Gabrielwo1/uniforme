@@ -38,7 +38,11 @@ MANGAS = sys.argv[2] if len(sys.argv) > 2 else '/Users/syntax/Downloads/ARQUIIVO
 W, H = 1520, 2460
 CX, CY = costuras.CAIXA['frente'][:2]
 ESTILOS = ['cruzada', 'social', 'bico2', 'vlinha']
-PISO_SOVACO = 118  # luminosidade mínima do sombreado no sovaco
+# sombreado no sovaco de cada lado do ecrã: (piso, ganho). Os escuros abaixo do piso sobem para
+# piso - (piso - valor) * ganho; ganho 0 = corte a direito. O lado direito está todo em sombra
+# (60–100): um piso alto achatava-o num bloco liso (cliente, 2026-12-02), por isso lá só se
+# levanta o vinco quase preto, e em proporção.
+SOVACO = {'esq': (118, 0.0), 'dir': (48, 0.4)}
 INTERIOR = 24  # px do punho, junto ao sovaco, onde se limpa a sombra do braço
 MEIO = 740     # entre os dois punhos
 PESCOCO = 520  # acima desta linha os corpo-<estilo> trazem o decote do estilo
@@ -150,15 +154,17 @@ def sem_escuros(rgba, limiar=95, ponta=60):
 
 def suavizar_sovaco(rgba, janelas):
     """O sombreado antigo traz no sovaco um vinco quase preto e recortado (degraus do
-    recorte da foto). Levanta os escuros nessas janelas (x0, x1, y0, y1) e suaviza, com
+    recorte da foto). Levanta os escuros nessas janelas (x0, x1, y0, y1, lado) e suaviza, com
     transição suave para fora da janela."""
     out = rgba.copy()
-    for x0, x1, y0, y1 in janelas:
+    for x0, x1, y0, y1, le in janelas:
+        piso, ganho = SOVACO[le]
         peso = np.zeros((H, W), np.float32)
         peso[y0:y1, x0:x1] = 1
         peso = ndi.gaussian_filter(peso, 4)
         for c in range(3):
-            v = ndi.gaussian_filter(np.maximum(out[..., c], PISO_SOVACO), 1.6)
+            v = out[..., c]
+            v = ndi.gaussian_filter(np.where(v < piso, piso - (piso - v) * ganho, v), 1.6)
             out[..., c] = out[..., c] * (1 - peso) + v * peso
     return out
 
@@ -195,7 +201,8 @@ def main():
         cols = cols[cols < MEIO] if esq else cols[cols >= MEIO]
         xi = cols.max() if esq else cols.min()
         ys = np.where(tira_png[:, xi - 3 if esq else xi + 3] > 0.5)[0]
-        janelas.append((xi - 25 if esq else xi - 30, xi + 30 if esq else xi + 25, ys.min() - 110, ys.max() + 20))
+        janelas.append((xi - 25 if esq else xi - 30, xi + 30 if esq else xi + 25, ys.min() - 110, ys.max() + 20,
+                        'esq' if esq else 'dir'))
     print('punho e gola trocados; janelas do sovaco:', janelas)
 
     # fundo do punho por coluna (a manga acaba aí); fora das colunas do punho usa a mais próxima
