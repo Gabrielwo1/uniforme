@@ -73,6 +73,53 @@ const GOLA_ESTILOS: Record<
   vlinha: { pele: true, verso: true, corpo: true, linha: true, linhaSegueGola: true },
 };
 
+/**
+ * CORTES: modelagens inteiras do designer (envio de 2026-12-10), montadas na tela por
+ * scripts/montar-cortes.py como `corte-<corte>-<zona>-<lado>.png`. Ao contrário dos estilos
+ * de gola, trazem TUDO deles — corpo, mangas, punhos, gola e cabeça — e cada parte tem a
+ * sua cor, as mangas incluídas. As zonas vêm de trás para a frente; 'pele' marca onde a
+ * cabeça entra (à frente da camisola de frente, atrás dela de costas). As cores são as dos
+ * ficheiros planos do designer.
+ */
+type ParteCorte = [id: string, nome: string, cor: string];
+const CORTES: Record<string, Record<LadoKit, (ParteCorte | 'pele')[]>> = {
+  raglan: {
+    frente: [['corpo', 'Cor base', '#EC282D'], ['manga', 'Mangas', '#363794'], ['mangas', 'Punhos', '#EC282D'],
+      ['cinto', 'Cinto', '#363794'], 'pele', ['gola', 'Gola', '#EC282D']],
+    verso: ['pele', ['corpo', 'Cor base', '#EC282D'], ['manga', 'Mangas', '#363794'], ['mangas', 'Punhos', '#EC282D'],
+      ['cinto', 'Cinto', '#363794'], ['gola', 'Gola', '#EC282D']],
+  },
+  polo: {
+    frente: [['corpo', 'Cor base', '#EC282D'], ['lateral', 'Laterais', '#FFFFFF'], ['manga', 'Mangas', '#F5F5F5'],
+      ['mangas', 'Punhos', '#0096DA'], 'pele', ['triangulo', 'Triângulo', '#0096DA'], ['gola', 'Gola', '#0096DA']],
+    verso: ['pele', ['corpo', 'Cor base', '#EC282D'], ['manga', 'Mangas', '#F5F5F5'], ['mangas', 'Punhos', '#0096DA'],
+      ['gola', 'Gola', '#0096DA']],
+  },
+};
+
+/** O estilo pedido é um corte inteiro (e não só uma gola sobre a camisola de sempre)? */
+export const eCorte = (golaEstilo?: string): boolean => !!golaEstilo && golaEstilo in CORTES;
+
+function moldeDeCorte(corte: string, lado: LadoKit): MoldePeca {
+  const tela = TELAS.camisola;
+  const pilha = CORTES[corte][lado];
+  const zonas: ZonaPeca[] = pilha
+    .filter((p): p is ParteCorte => p !== 'pele')
+    .map(([id, nome, corPadrao]) => ({
+      id, nome, corPadrao,
+      imagem: `${RAIZ_MOLDES}/corte-${corte}-${id}-${lado}.png`,
+      ...(id === 'corpo' && { recebeEstampa: true }),
+    }));
+  return {
+    peca: 'camisola',
+    lado,
+    viewBox: `0 0 ${tela.w} ${tela.h}`,
+    zonas,
+    detalhes: `<image href="${RAIZ_MOLDES}/corte-${corte}-pele-${lado}.png" x="0" y="0" width="${tela.w}" height="${tela.h}"/>`,
+    detalhesEm: pilha.indexOf('pele'),
+  };
+}
+
 function zonasDe(peca: PecaKit, lado: LadoKit, golaEstilo?: string): ZonaPeca[] {
   const defEstilo = peca === 'camisola' && golaEstilo ? GOLA_ESTILOS[golaEstilo] : undefined;
   const corpo: ZonaPeca = {
@@ -120,6 +167,7 @@ function zonasDe(peca: PecaKit, lado: LadoKit, golaEstilo?: string): ZonaPeca[] 
 }
 
 export function moldeDemo(peca: PecaKit, lado: LadoKit, golaEstilo?: string): MoldePeca {
+  if (peca === 'camisola' && eCorte(golaEstilo)) return moldeDeCorte(golaEstilo!, lado);
   const tela = TELAS[peca];
   const def = golaEstilo ? GOLA_ESTILOS[golaEstilo] : undefined;
   const comPele =
@@ -134,7 +182,8 @@ export function moldeDemo(peca: PecaKit, lado: LadoKit, golaEstilo?: string): Mo
     detalhes: comPele
       ? `<image href="${RAIZ_MOLDES}/gola-${golaEstilo}-pele-${lado}.png" x="0" y="0" width="${tela.w}" height="${tela.h}"/>`
       : undefined,
-    detalhesSob: comPele ? def?.peleSob : undefined,
+    // índice 1 = logo a seguir ao corpo, por baixo das mangas e da gola
+    detalhesEm: comPele && def?.peleSob ? 1 : undefined,
   };
 }
 

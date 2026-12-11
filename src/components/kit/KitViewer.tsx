@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { Lock, LockOpen } from 'lucide-react';
 import { useKitStore } from '@/store/useKitStore';
-import { estampaDemoPorId, estampasDemo, moldeDemo } from '@/lib/kitDemo';
+import { eCorte, estampaDemoPorId, estampasDemo, moldeDemo } from '@/lib/kitDemo';
 import {
   LADOS_KIT,
   LADO_LABEL,
@@ -250,7 +250,9 @@ function MiniaturaEstampa({
   onEscolher: () => void;
 }) {
   const t = useT();
-  const molde = moldeDemo(peca, 'frente');
+  // um modelo com corte próprio (raglan, polo) mostra-se nesse corte e com as cores dele
+  const corte = eCorte(estampa.golaEstilo);
+  const molde = moldeDemo(peca, 'frente', corte ? estampa.golaEstilo : undefined);
   const [ax, ay, aw, ah] = (estampa.amostraViewBox ?? AMOSTRAS[peca])
     .split(' ')
     .map(Number);
@@ -260,7 +262,7 @@ function MiniaturaEstampa({
   // fica se for escolhida sem mexer em nada
   const config: PecaConfig = {
     estampaId: estampa.id,
-    coresZonas: { corpo: estampa.corBasePadrao },
+    coresZonas: { corpo: estampa.corBasePadrao, ...(corte && estampa.coresZonasPadrao) },
     cores: {},
   };
 

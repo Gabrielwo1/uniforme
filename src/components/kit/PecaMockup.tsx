@@ -55,14 +55,14 @@ export function PecaMockup({
     <div className={cn('relative', className)} style={style}>
       {molde.zonas.map((zona, i) => (
         <Fragment key={zona.id}>
+          {/* golas que passam À FRENTE do pescoço: a pele (detalhes) entra a
+              meio da pilha, em vez de por cima de tudo */}
+          {i === molde.detalhesEm && detalhes}
           <Zona zona={zona} molde={molde} estampa={estampa} config={config} />
-          {/* colar que pendura À FRENTE do pescoço: a pele (detalhes) entra
-              entre o corpo e as zonas da gola, em vez de por cima de tudo */}
-          {i === 0 && molde.detalhesSob && detalhes}
         </Fragment>
       ))}
 
-      {!molde.detalhesSob && detalhes}
+      {molde.detalhesEm === undefined && detalhes}
 
       {children}
     </div>
