@@ -197,6 +197,34 @@ def encostar_ao_punho(corpo_rgb, corpo, punho):
             corpo[y, vao] = 1.0
 
 
+def bico_do_vao(corpo_rgb, corpo, punho):
+    """Por baixo do canto de dentro do punho o vão do braço abre em bico (e não num degrau):
+    a camisola desce em diagonal do canto até ao bordo do tronco."""
+    lab, n = ndi.label(punho > 0.5)
+    for i in range(1, n + 1):
+        ys, xs = np.where(lab == i)
+        if len(ys) < 400:
+            continue
+        sentido = 1 if xs.mean() < W / 2 else -1          # +1: o tronco fica à direita
+        i_canto = np.argmax(xs * sentido + ys)             # canto de baixo, do lado de dentro
+        canto, yc = xs[i_canto], ys[i_canto]
+        adiante = canto + sentido * np.arange(1, 20)
+        tronco = np.where(corpo[yc + 3, adiante] > 0.9)[0]
+        if not len(tronco) or not 1 <= tronco[0] <= 16:
+            continue
+        largura = tronco[0] + 1
+        alto = int(1.8 * largura)
+        for j in range(-2, alto):
+            y = yc + j
+            de = canto + sentido * largura * max(j, 0) / alto
+            ate = canto + sentido * (largura + 2)
+            cols = np.arange(int(min(de, ate)), int(max(de, ate)) + 1)
+            cob = np.clip(sentido * (cols - de) + 0.5, 0, 1)
+            novo = corpo[y, cols] < cob
+            corpo_rgb[y, cols[novo]] = corpo_rgb[y, int(ate) + sentido * 3]
+            corpo[y, cols] = np.maximum(corpo[y, cols], cob)
+
+
 def acima_da_gola(alfa, gola):
     """Nas costas nada da camisola pode espreitar por cima da gola."""
     out = alfa.copy()
@@ -346,6 +374,7 @@ def main():
         corpo = np.where(tronco, corpo, rente_ao_punho(corpo, punho))
         manga = rente_ao_punho(manga, punho)
         encostar_ao_punho(corpo_rgb, corpo, punho)
+        bico_do_vao(corpo_rgb, corpo, punho)
         if lado == 'verso':
             corpo, manga = acima_da_gola(corpo, gola), acima_da_gola(manga, gola)
         # migalhas de manga soltas junto ao pescoço (restos de recorte)
