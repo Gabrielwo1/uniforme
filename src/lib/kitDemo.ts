@@ -78,14 +78,15 @@ const GOLA_ESTILOS: Record<
  * scripts/montar-cortes.py como `corte-<corte>-<zona>-<lado>.png`. Ao contrário dos estilos
  * de gola, trazem TUDO deles — corpo, mangas, punhos, gola e cabeça — e cada parte tem a
  * sua cor, as mangas incluídas. As zonas vêm de trás para a frente; 'pele' marca onde a
- * cabeça entra (à frente da camisola de frente, atrás dela de costas). As cores são as dos
+ * cabeça entra (à frente do corpo de frente, atrás da camisola de costas). As cores são as dos
  * ficheiros planos do designer.
  */
 type ParteCorte = [id: string, nome: string, cor: string];
 const CORTES: Record<string, Record<LadoKit, (ParteCorte | 'pele')[]>> = {
   raglan: {
-    frente: [['corpo', 'Cor base', '#EC282D'], ['manga', 'Mangas', '#363794'], ['mangas', 'Punhos', '#EC282D'],
-      ['cinto', 'Cinto', '#363794'], 'pele', ['gola', 'Gola', '#EC282D']],
+    // a cabeça fica por baixo da gola e das mangas: a tira da manga passa por cima do pescoço
+    frente: [['corpo', 'Cor base', '#EC282D'], 'pele', ['gola', 'Gola', '#EC282D'], ['manga', 'Mangas', '#363794'],
+      ['mangas', 'Punhos', '#EC282D'], ['cinto', 'Cinto', '#363794']],
     verso: ['pele', ['corpo', 'Cor base', '#EC282D'], ['manga', 'Mangas', '#363794'], ['mangas', 'Punhos', '#EC282D'],
       ['cinto', 'Cinto', '#363794'], ['gola', 'Gola', '#EC282D']],
   },

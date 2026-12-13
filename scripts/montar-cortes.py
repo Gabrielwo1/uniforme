@@ -19,6 +19,9 @@ import os, sys
 import numpy as np
 from PIL import Image
 from scipy import ndimage as ndi
+from importlib import import_module
+
+encolher = import_module('reduzir-cabeca').encolher   # a mesma cabeça menor do jogador
 
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 J = f'{RAIZ}/public/moldes/jog'
@@ -29,6 +32,7 @@ RAIO = 14                       # px: vãos até ~2×RAIO de largura são fechad
 # onde cai o canto (0,0) do sombreado do corpo no palco, e a escala fonte → palco
 CORPO = {'frente': (384.0, 411.5, 0.2776), 'verso': (291.0, 397.5, 0.2771)}
 
+SOBE_V = 72                     # px da fonte (≈20 no palco): a gola V encosta nas mangas
 RF, RV = 'GOLA V RAGLAN', 'GOLA V RAGLAN/COSTAS RAGLAN'
 PF, PV = 'GOLA POLO', 'GOLA POLO/COSTAS'
 
@@ -45,7 +49,7 @@ CORTES = {
                peca(f'{RF}/MANGA RAGLAN DIREITA FRENTE WBEP', f'{RF}/SOMBREAMENTO MANGA RAGLAN DIREITA FRENTE WBEP', (1548, -74))],
         punhos=[peca(f'{RF}/TIRA MANGA ESQUERDA', em=(1, 1285)), peca(f'{RF}/TIRA MANGA DIREITA', em=(2074, 1184))],
         cinto=[peca(f'{RF}/TIRA CAMISETA CINTO FRENTE', em=(399, 2838))],
-        gola=[peca(f'{RF}/GOLA FRENTE CAMISETA RAGLAN', f'{RF}/SOMBREAMENTO GOLA FRENTE RAGLAN', (814, 156))],
+        gola=[peca(f'{RF}/GOLA FRENTE CAMISETA RAGLAN', f'{RF}/SOMBREAMENTO GOLA FRENTE RAGLAN', (814, 156 - SOBE_V))],
         pele=(f'{RF}/CABEÇA E PESCOÇO FRENTE MODELO RAGLAN GOLA V', 568.6, 16.5, 0.279),
     ),
     ('raglan', 'verso'): dict(
@@ -181,6 +185,48 @@ def fechar_decote(corpo_rgb, corpo, tapam):
     return int(vao.sum())
 
 
+def encaixar_gola_v(corpo_rgb, corpo, manga, gola, pele):
+    """Junções da gola V com as mangas raglan (frente). Altera corpo, manga, gola e pele."""
+    cols = np.where((gola > 0.5).any(0))[0]
+    meio = (cols[0] + cols[-1]) // 2
+
+    # 1. por fora da gola só há camisola: o corpo sobe até ela e a pele não aparece
+    for x in cols:
+        fundo = np.where(gola[:, x] > 0.5)[0].max()
+        pele[fundo - 1:, x, 3] = 0
+        baixo = np.where(corpo[fundo:fundo + 40, x] > 0.9)[0]
+        if len(baixo) and baixo[0] > 0:
+            corpo_rgb[fundo - 2:fundo + baixo[0], x] = corpo_rgb[fundo + baixo[0] + 1, x]
+            corpo[fundo - 2:fundo + baixo[0] + 1, x] = 1.0
+
+    # 2. esquerda: o canto de baixo da manga não entra para dentro da linha da gola
+    linhas = np.arange(np.where((gola[:, cols[0]:meio] > 0.5).any(1))[0][0] + 10, 500)
+    dentro = [np.where(gola[y, cols[0]:meio] > 0.5)[0].max() + cols[0] for y in linhas]
+    m, q = np.polyfit(linhas, dentro, 1)
+    # do bordo da manga (y0) desce a direito até à linha da gola (y1); daí para baixo segue-a
+    y0, y1 = 428, 448
+    x0 = np.where(manga[y0, :meio] > 0.5)[0].max() + 0.5
+    for y in range(y0, 458):
+        lim = np.interp(y, [y0, y1], [x0, m * y1 + q]) if y <= y1 else m * y + q
+        manga[y, :meio] *= np.clip(lim + 0.5 - np.arange(meio), 0, 1)
+
+    # 3. direita: a ponta da gola acaba na continuação da costura da manga
+    xs = np.arange(822, 852)
+    base = [np.where(manga[400:520, x] > 0.5)[0].max() + 400 for x in xs]
+    inc, ord_ = np.polyfit(xs, base, 1)
+    xx = np.arange(meio, cols[-1] + 2)
+    yy = np.arange(400, 480)[:, None]
+    gola[400:480, meio:cols[-1] + 2] *= np.clip(yy - (inc * xx[None, :] + ord_) + 0.5, 0, 1)
+
+    # 4. rasgo de 1 px que o recorte do corpo deixa junto à ponta direita
+    sub = corpo[440:465, 815:836]
+    cheia = ndi.grey_closing(sub, size=(1, 5))
+    novo = cheia > sub + 0.1
+    rgb = corpo_rgb[440:465, 815:836]
+    rgb[novo] = cheio(rgb, sub > 0.9)[novo]
+    sub[novo] = cheia[novo]
+
+
 def gravar(nome, rgb, alfa):
     out = np.dstack([rgb, np.clip(alfa, 0, 1) * 255])
     out[out[..., 3] < 1] = 0
@@ -220,39 +266,17 @@ def main():
         lab, n = ndi.label(manga > 0.3)
         tam = ndi.sum(manga > 0.3, lab, range(1, n + 1))
         manga[np.isin(lab, np.where(tam < 80)[0] + 1)] = 0
-        # e as farpas de 1–2 px presas à ponta da manga, na janela do pescoço
-        x0, y0, x1, y1 = DECOTE
-        sub = manga[y0:y1, x0:x1]
-        limpo = ndi.binary_dilation(ndi.binary_opening(sub > 0.5, iterations=2), iterations=1)
-        manga[y0:y1, x0:x1] = np.where(limpo, sub, 0)
+        lab, n = ndi.label(corpo > 0.3)
+        tam = ndi.sum(corpo > 0.3, lab, range(1, n + 1))
+        corpo[np.isin(lab, np.where(tam < 80)[0] + 1)] = 0
         arq, x, y, k = z['pele']
-        pele = no_palco(abrir(arq), x, y, k)
+        pele = encolher(no_palco(abrir(arq), x, y, k), lado)
         if lado == 'frente':
             jog = np.array(Image.open(f'{J}/jogador-{lado}.png').convert('RGBA'))[..., 3] / 255.0
             n = fechar_decote(corpo_rgb, corpo, [manga, gola, pele[..., 3] / 255.0, jog])
             print(f'  decote: {n} px fechados')
         if corte == 'raglan' and lado == 'frente':
-            # a ponta da manga sobe junto ao pescoço: fecha os dentes entre ela e a cabeça…
-            x0, y0, x1, y1 = DECOTE
-            d = np.hypot(*np.mgrid[-6:7, -6:7]) <= 6
-            sub = manga[y0:y1, x0:x1]
-            fechada = ndi.binary_closing(np.pad(sub > 0.5, 6), structure=d)[6:-6, 6:-6]
-            novo = fechada & (sub < 0.5) & (corpo[y0:y1, x0:x1] > 0.5)
-            manga_rgb[y0:y1, x0:x1][novo] = cheio(manga_rgb[y0:y1, x0:x1], sub > 0.9)[novo]
-            sub[novo] = 1.0
-            # …e o corpo não espreita por cima dela
-            for x in range(x0, x1):
-                m = np.where(manga[385:430, x] > 0.5)[0]
-                if len(m) and 0 < m[0] and (corpo[385 + max(m[0] - 14, 0):385 + m[0], x] > 0.02).any():
-                    corpo[385 + max(m[0] - 14, 0):385 + m[0], x] = 0
-            # o último dente, ao lado da ponta direita da gola: a costura segue a direito
-            yy, xx = np.mgrid[444:464, 822:840]
-            acima = yy < 455 + 0.5 * (xx - 838)
-            m, c, rgb = manga[444:464, 822:840], corpo[444:464, 822:840], manga_rgb[444:464, 822:840]
-            entra = acima & (m < 0.98) & (c > 0.5)
-            rgb[entra] = cheio(rgb, m > 0.9)[entra]
-            m[entra] = 1.0
-            m[~acima] = 0
+            encaixar_gola_v(corpo_rgb, corpo, manga, gola, pele)
 
         p = f'corte-{corte}-'
         gravar(f'{p}corpo-{lado}', corpo_rgb, corpo)
