@@ -85,10 +85,8 @@ type ParteCorte = [id: string, nome: string, cor: string];
 const CORTES: Record<string, Record<LadoKit, (ParteCorte | 'pele')[]>> = {
   raglan: {
     // a cabeça fica por baixo da gola e das mangas: a tira da manga passa por cima do pescoço
-    frente: [['corpo', 'Cor base', '#EC282D'], 'pele', ['gola', 'Gola', '#EC282D'], ['manga', 'Mangas', '#363794'],
-      ['mangas', 'Punhos', '#EC282D'], ['cinto', 'Cinto', '#363794']],
-    verso: ['pele', ['corpo', 'Cor base', '#EC282D'], ['manga', 'Mangas', '#363794'], ['mangas', 'Punhos', '#EC282D'],
-      ['cinto', 'Cinto', '#363794'], ['gola', 'Gola', '#EC282D']],
+    frente: [['corpo', 'Cor base', '#EC282D'], 'pele', ['gola', 'Gola', '#EC282D'], ['manga', 'Mangas', '#363794']],
+    verso: ['pele', ['corpo', 'Cor base', '#EC282D'], ['manga', 'Mangas', '#363794'], ['gola', 'Gola', '#EC282D']],
   },
   polo: {
     frente: [['corpo', 'Cor base', '#EC282D'], ['lateral', 'Laterais', '#FFFFFF'], ['manga', 'Mangas', '#F5F5F5'],

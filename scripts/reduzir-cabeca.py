@@ -20,8 +20,8 @@ RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 J = 'public/moldes/jog'
 REF = 'bc0eab0'
 ESCALA = 0.91
-# fiapo solto do recorte no ombro, só na frente (x0, x1, y0, y1)
-FIAPO = (824, 842, 396, 412)
+# restos soltos do recorte no ombro direito, só na frente (x0, x1, y0, y1)
+FIAPOS = [(824, 842, 396, 412), (819, 842, 390, 400)]
 # por lado: (x do eixo da cabeça, y onde já está toda encolhida, y BASE onde nada muda)
 EIXO = {'frente': (718, 345, 425), 'verso': (666, 320, 395)}
 
@@ -66,8 +66,8 @@ def main():
             atual = np.array(Image.open(f'{RAIZ}/{J}/{nome}.png').convert('RGBA'), np.float32)
             atual[:base] = novo[:base]                  # só o topo; o resto é de outros scripts
             if nome == 'jogador-frente':
-                x0, x1, y0, y1 = FIAPO
-                atual[y0:y1, x0:x1] = 0
+                for x0, x1, y0, y1 in FIAPOS:
+                    atual[y0:y1, x0:x1] = 0
             atual[atual[..., 3] < 1] = 0
             Image.fromarray(np.clip(atual + 0.5, 0, 255).astype(np.uint8)).save(
                 f'{RAIZ}/{J}/{nome}.png', optimize=True)

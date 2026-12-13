@@ -157,6 +157,46 @@ def rente_ao_punho(alfa, punho, folga=4):
     return out
 
 
+def tronco_sob_punho(corpo, punho):
+    """Píxeis do TRONCO junto a cada punho: o recorte rente ao punho não lhes pode tocar
+    (tirava um retângulo ao lado da camisola e via-se o fundo). O lado do tronco é a reta do
+    bordo dele mais abaixo, prolongada para cima."""
+    fica = np.zeros(corpo.shape, bool)
+    lab, n = ndi.label(punho > 0.5)
+    xx = np.arange(W)
+    for i in range(1, n + 1):
+        ys, xs = np.where(lab == i)
+        if len(ys) < 400:
+            continue
+        esq = xs.mean() < W / 2
+        linhas = np.arange(ys.max() + 75, ys.max() + 171)
+        bordo = [np.where(corpo[y] > 0.5)[0][0 if esq else -1] for y in linhas]
+        inc, ordem = np.polyfit(linhas, bordo, 1)
+        for y in range(ys.min(), ys.max() + 75):
+            fica[y] |= (xx >= inc * y + ordem) & (xx < W // 2) if esq else (xx <= inc * y + ordem) & (xx >= W // 2)
+    return fica
+
+
+def encostar_ao_punho(corpo_rgb, corpo, punho):
+    """Entre a ponta de dentro do punho e o tronco não fica degrau: a camisola vai até ao
+    punho e o vão do braço só começa por baixo do canto dele."""
+    lab, n = ndi.label(punho > 0.5)
+    for i in range(1, n + 1):
+        ys, xs = np.where(lab == i)
+        if len(ys) < 400:
+            continue
+        esq = xs.mean() < W / 2
+        for y in np.unique(ys):
+            ponta = xs[ys == y].max() if esq else xs[ys == y].min()
+            faixa = np.arange(ponta - 1, ponta + 14) if esq else np.arange(ponta - 13, ponta + 2)
+            vao = faixa[corpo[y, faixa] < 0.99]
+            # só se o tronco estiver mesmo ali ao lado, do lado de dentro do vão
+            if not len(vao) or corpo[y, faixa[-1 if esq else 0]] < 0.9:
+                continue
+            corpo_rgb[y, vao] = corpo_rgb[y, faixa[-1 if esq else 0]]   # a cor do tronco ao lado
+            corpo[y, vao] = 1.0
+
+
 def acima_da_gola(alfa, gola):
     """Nas costas nada da camisola pode espreitar por cima da gola."""
     out = alfa.copy()
@@ -227,6 +267,49 @@ def encaixar_gola_v(corpo_rgb, corpo, manga, gola, pele):
     sub[novo] = cheia[novo]
 
 
+def fechar_ombros_polo(corpo_rgb, corpo, gola, pele):
+    """Entre o ombro e a aba da polo ficava uma fresta (fundo e um canto de pele): a camisola
+    prolonga-se, pela linha do ombro, até à gola. Altera corpo e pele."""
+    # a cor vem do tecido à volta: o píxel válido mais próximo
+    tecido = cheio(corpo_rgb[380:470, 540:900], corpo[380:470, 540:900] > 0.98)
+    for xs, lado in ((np.arange(578, 601), -1), (np.arange(830, 853), 1)):
+        topo = [np.where(corpo[380:470, x] > 0.5)[0][0] + 380 for x in xs]
+        inc, ordem = np.polyfit(xs, topo, 1)
+        linha = inc * np.arange(W) + ordem
+        if lado > 0:
+            # à direita a linha passaria acima da ponta da gola (ficava um degrau):
+            # vai a direito da ponta até ao ombro
+            linhas = np.where((gola[:470, 720:880] > 0.5).any(1))[0]
+            ya = linhas[0]
+            xa = np.where(gola[ya:ya + 3, 720:880].max(0) > 0.5)[0].max() + 720
+            xb = 836
+            linha[xa:xb] = np.interp(np.arange(xa, xb), [xa, xb], [ya, linha[xb]])
+            yy = np.arange(380, 440)[:, None]
+            pele[380:440, 818:xb, 3] *= yy > linha[None, 818:xb]
+            # e nada da camisola passa acima dessa reta
+            yy = np.arange(380, 420)[:, None]
+            corpo[380:420, xa:xb] *= np.clip(yy - linha[None, xa:xb] + 0.5, 0, 1)
+        for y in range(392, 440):
+            g = np.where(gola[y, 560:880] > 0.5)[0] + 560
+            g = g[g < 720] if lado < 0 else g[g >= 720]
+            if not len(g):
+                continue
+            faixa = np.arange(590, g.min() + 1) if lado < 0 else np.arange(g.max(), 842)
+            cob = np.clip(y - linha[faixa] + 0.5, 0, 1)
+            novo = faixa[(cob > 0) & (corpo[y, faixa] < cob)]
+            corpo_rgb[y, novo] = tecido[y - 380, novo - 540]
+            corpo[y, novo] = np.clip(y - linha[novo] + 0.5, 0, 1)
+            pele[y, faixa[cob > 0], 3] = 0
+
+
+def juntar(rgb, alfa, tira):
+    """A zona passa a incluir a tira, com o seu próprio sombreado estendido até lá."""
+    novo = (tira > 0.01) & (alfa < 0.99)
+    out = rgb.copy()
+    out[novo] = cheio(rgb, alfa > 0.99)[novo]
+    return out, np.maximum(alfa, tira)
+
+
 def gravar(nome, rgb, alfa):
     out = np.dstack([rgb, np.clip(alfa, 0, 1) * 255])
     out[out[..., 3] < 1] = 0
@@ -259,7 +342,10 @@ def main():
         manga = np.where(filete, np.maximum(manga, corpo), manga)
         # na orla semitransparente só fica a manga: com as duas, a cor do corpo tingia o bordo
         corpo = np.where(filete & (corpo < 0.99), 0, corpo)
-        corpo, manga = rente_ao_punho(corpo, punho), rente_ao_punho(manga, punho)
+        tronco = tronco_sob_punho(corpo, punho)
+        corpo = np.where(tronco, corpo, rente_ao_punho(corpo, punho))
+        manga = rente_ao_punho(manga, punho)
+        encostar_ao_punho(corpo_rgb, corpo, punho)
         if lado == 'verso':
             corpo, manga = acima_da_gola(corpo, gola), acima_da_gola(manga, gola)
         # migalhas de manga soltas junto ao pescoço (restos de recorte)
@@ -278,15 +364,24 @@ def main():
         if corte == 'raglan' and lado == 'frente':
             encaixar_gola_v(corpo_rgb, corpo, manga, gola, pele)
 
+        if corte == 'polo' and lado == 'frente':
+            fechar_ombros_polo(corpo_rgb, corpo, gola, pele)
+        # no raglan as tiras do designer (acabamento da manga e barra) não são peça à parte —
+        # viam-se como linhas; juntam-se à manga e ao corpo para o contorno ficar igual
+        if corte == 'raglan':
+            manga_rgb, manga = juntar(manga_rgb, manga, punho)
+            corpo_rgb, corpo = juntar(corpo_rgb, corpo, np.minimum(camada(z['cinto'], lado)[1],
+                                                                   ndi.maximum_filter(corpo, 3)))
+
         p = f'corte-{corte}-'
         gravar(f'{p}corpo-{lado}', corpo_rgb, corpo)
         gravar(f'{p}manga-{lado}', manga_rgb, manga)
-        gravar(f'{p}mangas-{lado}', punho_rgb, punho)
         gravar(f'{p}gola-{lado}', gola_rgb, gola)
-        for extra in ('cinto', 'lateral'):
-            if extra in z:
-                rgb, a = camada(z[extra], lado, corpo_rgb)
-                gravar(f'{p}{extra}-{lado}', rgb, np.minimum(a, ndi.maximum_filter(corpo, 3)))
+        if corte == 'polo':
+            gravar(f'{p}mangas-{lado}', punho_rgb, punho)
+        if 'lateral' in z:
+            rgb, a = camada(z['lateral'], lado, corpo_rgb)
+            gravar(f'{p}lateral-{lado}', rgb, np.minimum(a, ndi.maximum_filter(corpo, 3)))
         if 'triangulo' in z:
             gravar(f'{p}triangulo-{lado}', *camada(z['triangulo'], lado))
         gravar(f'{p}pele-{lado}', pele[..., :3], pele[..., 3] / 255.0)
