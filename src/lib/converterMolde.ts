@@ -68,6 +68,8 @@ export interface CamadaConvertida {
   id: string;
   cor: string;
   svg: string;
+  /** Só durante a conversão: o que casa esta camada entre a frente e o verso. */
+  chave?: string;
 }
 
 /** O que o molde traz FORA do grupo da arte: a gola, as mangas e os punhos, desenhados
@@ -103,8 +105,8 @@ export class ErroDeMolde extends Error {}
 /** Reescreve as cores de um trecho (mesmas regras do motor `forcarCor`). */
 function recolorir(svg: string, cor: string): string {
   return svg
-    .replace(/fill="(?!none")[^"]*"/g, `fill="${cor}"`)
-    .replace(/stroke="(?!none")[^"]*"/g, `stroke="${cor}"`);
+    .replace(/fill="(?!none"|url\()[^"]*"/g, `fill="${cor}"`)
+    .replace(/stroke="(?!none"|url\()[^"]*"/g, `stroke="${cor}"`);
 }
 
 /**
@@ -120,10 +122,10 @@ function recolorir(svg: string, cor: string): string {
  * Se não sobra vermelho, a camada está coberta. É a única forma honesta de
  * o saber — por caixas geométricas, um "O" cobriria o que está no buraco.
  */
-async function retirarCamadasEscondidas(
+async function retirarCamadasEscondidas<C extends { cor: string; svg: string }>(
   quadro: Quadro,
-  camadas: { cor: string; svg: string }[],
-): Promise<{ visiveis: { cor: string; svg: string }[]; avisos: string[] }> {
+  camadas: C[],
+): Promise<{ visiveis: C[]; avisos: string[] }> {
   const LARG = 220;
   const alt = Math.max(8, Math.round((quadro.h / quadro.w) * LARG));
   const canvas = document.createElement('canvas');
@@ -149,7 +151,7 @@ async function retirarCamadasEscondidas(
     return vermelhos;
   };
 
-  const visiveis: { cor: string; svg: string }[] = [];
+  const visiveis: C[] = [];
   const avisos: string[] = [];
   for (let k = 0; k < camadas.length; k++) {
     try {
@@ -231,7 +233,89 @@ function normalizarCor(v: string): string {
   const c = v.trim().toLowerCase();
   if (NOMEADAS[c]) return NOMEADAS[c];
   if (/^#[0-9a-f]{3}$/.test(c)) return '#' + [...c.slice(1)].map((d) => d + d).join('');
+  const rgb = /^rgb\(\s*(\d+)[\s,]+(\d+)[\s,]+(\d+)\s*\)$/.exec(c);
+  if (rgb) return '#' + rgb.slice(1).map((n) => Math.min(255, Number(n)).toString(16).padStart(2, '0')).join('');
   return c;
+}
+
+/* -------------------------------------------------------------- Degradês --
+ * Um degradê guarda-se como camadas de cor LISA: a primeira cor pinta a forma
+ * inteira e cada cor seguinte pinta a mesma forma através de uma máscara que
+ * vai de transparente a opaca. O desenho fica igual e cada ponta do degradê
+ * continua a ter o seu seletor de cor. */
+
+interface Degrade {
+  tag: 'linearGradient' | 'radialGradient';
+  atributos: string;
+  paragens: { pos: number; cor: string; alfa: number }[];
+  emTela: boolean;
+}
+
+function lerDegrade(doc: Document, referencia: string): Degrade | null {
+  const porId = (id: string) =>
+    Array.from(doc.querySelectorAll('linearGradient,radialGradient')).find((g) => g.getAttribute('id') === id);
+  const id = /url\(\s*["']?#([^"')]+)/.exec(referencia)?.[1];
+  const grad = id ? porId(id) : undefined;
+  if (!grad) return null;
+  // um degradê pode herdar paragens e atributos de outro (href)
+  const cadeia: Element[] = [];
+  for (let g: Element | undefined = grad; g && !cadeia.includes(g); ) {
+    cadeia.push(g);
+    const h: string = g.getAttribute('href') ?? g.getAttribute('xlink:href') ?? '';
+    g = h.startsWith('#') ? porId(h.slice(1)) : undefined;
+  }
+  const atributo = (a: string) => cadeia.find((g) => g.hasAttribute(a))?.getAttribute(a) ?? null;
+  const css = new Map<string, Record<string, string>>();
+  for (const m of Array.from(doc.querySelectorAll('style')).map((e) => e.textContent ?? '').join('\n')
+    .matchAll(/\.([\w-]+)\s*\{([^}]*)\}/g)) css.set(m[1], lerDeclaracoes(m[2]));
+  const stops = cadeia.map((g) => Array.from(g.querySelectorAll('stop'))).find((l) => l.length) ?? [];
+  let anterior = 0;
+  const paragens = stops.map((st) => {
+    const dec: Record<string, string> = {};
+    for (const c of (st.getAttribute('class') ?? '').split(/\s+/)) Object.assign(dec, css.get(c) ?? {});
+    Object.assign(dec, lerDeclaracoes(st.getAttribute('style') ?? ''));
+    const bruto = st.getAttribute('offset') ?? '0';
+    anterior = Math.max(anterior, Math.min(1, (parseFloat(bruto) || 0) / (bruto.includes('%') ? 100 : 1)));
+    const alfa = parseFloat(st.getAttribute('stop-opacity') ?? dec['stop-opacity'] ?? '1');
+    return {
+      pos: anterior,
+      cor: normalizarCor(st.getAttribute('stop-color') ?? dec['stop-color'] ?? '#000000'),
+      alfa: Number.isFinite(alfa) ? alfa : 1,
+    };
+  });
+  if (!paragens.length) return null;
+  const atributos = ['gradientUnits', 'gradientTransform', 'spreadMethod', 'x1', 'y1', 'x2', 'y2', 'cx', 'cy', 'r', 'fx', 'fy']
+    .map((a) => (atributo(a) === null ? '' : ` ${a}="${atributo(a)}"`)).join('');
+  return {
+    tag: grad.localName as Degrade['tag'],
+    atributos,
+    paragens,
+    emTela: atributo('gradientUnits') === 'userSpaceOnUse',
+  };
+}
+
+/** As camadas de um elemento pintado com degradê, de baixo para cima. */
+function camadasDoDegrade(el: Element, atr: 'fill' | 'stroke', d: Degrade, uid: string) {
+  const assinatura = d.paragens.map((p) => p.cor).join('>');
+  // uma só cor a desvanecer é uma camada: a transparência vai toda na máscara
+  const umaCor = d.paragens.every((p) => p.cor === d.paragens[0].cor);
+  return d.paragens.flatMap((p, i) => {
+    if (i > 0 && umaCor) return [];
+    if (i > 0 && p.cor === d.paragens[i - 1].cor && p.alfa === d.paragens[i - 1].alfa) return [];
+    const rampa = i === 0
+      ? d.paragens.map((q) => [q.pos, q.alfa])
+      : [[d.paragens[i - 1].pos, 0], ...d.paragens.slice(i).map((q) => [q.pos, q.alfa])];
+    let svg = emitir(el, p.cor, atr);
+    if (rampa.some(([, a]) => a < 1)) {
+      const id = `${uid}p${i}__U__`;
+      const stops = rampa.map(([o, a]) => `<stop offset="${o}" stop-color="#ffffff" stop-opacity="${a}"/>`).join('');
+      svg =
+        `<defs><${d.tag} id="g${id}"${d.atributos}>${stops}</${d.tag}>` +
+        `<mask id="m${id}">${emitir(el, `url(#g${id})`, atr)}</mask></defs>` +
+        `<g mask="url(#m${id})">${svg}</g>`;
+    }
+    return [{ cor: p.cor, chave: `degrade:${assinatura}:${i}`, svg }];
+  });
 }
 
 const NUMERO = /-?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?/y;
@@ -495,6 +579,8 @@ interface Candidato {
   comGuia: boolean;
   contorno: string;
   fundo: string | null;
+  /** O contentor é um degradê: desenha-se como arte, por baixo de tudo. */
+  fundoDegrade?: Element;
 }
 
 /**
@@ -531,15 +617,22 @@ function moldesPorRecorte(doc: Document): Candidato[] {
       // no Corel o PowerClip tem um CONTENTOR: a forma que está logo antes do grupo,
       // com a silhueta e a cor da peça — essa cor é o fundo
       let fundo: string | null = null;
+      let fundoDegrade: Element | undefined;
       for (let ir = grupo.previousElementSibling; ir && !fundo; ir = ir.previousElementSibling) {
         const b = FORMAS.includes(ir.localName as Forma) ? caixaDoElemento(ir) : null;
         const c = b ? corDe(ir) : null;
-        if (b && c && c.atr === 'fill' && !c.cor.startsWith('url(')
-          && Math.abs(b.w - caixa.w) < caixa.w * 0.02 && Math.abs(b.h - caixa.h) < caixa.h * 0.02) fundo = c.cor;
+        if (b && c && c.atr === 'fill'
+          && Math.abs(b.w - caixa.w) < caixa.w * 0.02 && Math.abs(b.h - caixa.h) < caixa.h * 0.02) {
+          if (!c.cor.startsWith('url(')) fundo = c.cor;
+          else {
+            const d = lerDegrade(doc, ir.getAttribute('fill') ?? '');
+            if (d) { fundo = d.paragens[0].cor; fundoDegrade = ir; }
+          }
+        }
         if (ir.localName === 'g' && idDoRecorte(ir)) break;
       }
       const guia = guiaDoQuadro(doc, caixa);
-      return { grupo, quadro: guia ?? caixa, comGuia: guia !== null, contorno, fundo };
+      return { grupo, quadro: guia ?? caixa, comGuia: guia !== null, contorno, fundo, fundoDegrade };
     });
 }
 
@@ -559,7 +652,12 @@ function lerPecasSoltas(
   for (const el of Array.from(doc.querySelectorAll('path,rect,polygon'))) {
     if (el.closest('defs,clipPath,mask') || grupo.contains(el)) continue;
     const c = corDe(el);
-    if (!c || c.atr !== 'fill' || c.cor.startsWith('url(')) continue;
+    if (!c || c.atr !== 'fill') continue;
+    if (c.cor.startsWith('url(')) {
+      const d = lerDegrade(doc, el.getAttribute('fill') ?? '');
+      if (!d) continue;
+      c.cor = d.paragens[0].cor;
+    }
     const b = caixaDoElemento(el);
     if (!b || b.w <= 0 || b.h <= 0) continue;
     const rx = (b.x + b.w / 2 - q.x) / q.w, ry = (b.y + b.h / 2 - q.y) / q.h;
@@ -613,7 +711,13 @@ async function converterGrupo(doc: Document, molde: Candidato): Promise<Bruto> {
     return out;
   };
 
-  const porCor = new Map<string, string[]>();
+  const porCor = new Map<string, { cor: string; trechos: string[] }>();
+  const juntar = (chave: string, cor: string, trecho: string) => {
+    const grupo = porCor.get(chave) ?? { cor, trechos: [] };
+    grupo.trechos.push(trecho);
+    porCor.set(chave, grupo);
+  };
+  let degrades = 0;
   const avisos: string[] = [];
   let corFundo: string | null = molde.fundo;
   let fundoReal = molde.fundo !== null;
@@ -621,7 +725,8 @@ async function converterGrupo(doc: Document, molde: Candidato): Promise<Bruto> {
   let naoRecoloriveis = 0;
   let guias = 0;
 
-  for (const el of desenhaveis(raizMolde)) {
+  const formas = [...(molde.fundoDegrade ? [molde.fundoDegrade] : []), ...desenhaveis(raizMolde)];
+  for (const el of formas) {
     if (!FORMAS.includes(el.localName as Forma)) continue;
     const c = corDe(el);
     if (!c) {
@@ -638,10 +743,22 @@ async function converterGrupo(doc: Document, molde: Candidato): Promise<Bruto> {
         continue;
       }
     }
-    // gradientes e padrões não se recolorem: entram como estão e ficam
-    // fora do painel de cores
     if (c.cor.startsWith('url(')) {
-      naoRecoloriveis++;
+      const d = lerDegrade(doc, el.getAttribute(c.atr) ?? '');
+      // padrões (imagem repetida) não se recolorem: ficam de fora
+      if (!d) {
+        naoRecoloriveis++;
+        continue;
+      }
+      degrades++;
+      let partes = camadasDoDegrade(el, c.atr, d, `d${caixa.x.toFixed(0)}n${degrades}`);
+      if (el === molde.fundoDegrade || eFundo(el)) {
+        // cobre o molde todo: a primeira cor é o fundo, o resto vai por cima
+        corFundo = d.paragens[0].cor;
+        fundoReal = true;
+        partes = partes.slice(1);
+      }
+      for (const p of partes) juntar(p.chave, p.cor, embrulhar(el, p.svg));
       continue;
     }
     if (eFundo(el)) {
@@ -649,19 +766,17 @@ async function converterGrupo(doc: Document, molde: Candidato): Promise<Bruto> {
       fundoReal = true;
       continue;
     }
-    const lista = porCor.get(c.cor) ?? [];
-    lista.push(embrulhar(el, emitir(el, c.cor, c.atr)));
-    porCor.set(c.cor, lista);
+    juntar(c.cor, c.cor, embrulhar(el, emitir(el, c.cor, c.atr)));
   }
 
-  const brutas = [...porCor.entries()].map(([cor, trechos]) => {
+  const brutas = [...porCor.entries()].map(([chave, { cor, trechos }]) => {
     const corpo = trechos.join('');
     // os recortes que esta camada usa, definidos dentro dela (cada camada é
     // um pedaço de SVG independente na base de dados)
     const defs = [...recortesUsados.entries()]
       .filter(([id]) => corpo.includes(`url(#r${id}__U__)`))
       .map(([, m]) => m).join('');
-    return { cor, svg: (defs ? `<defs>${defs}</defs>` : '') + corpo };
+    return { cor, chave, svg: (defs ? `<defs>${defs}</defs>` : '') + corpo };
   });
   // a numeração (cor1, cor2…) acontece DEPOIS do filtro: uma camada
   // retirada não pode deixar um buraco na sequência das letras
@@ -672,11 +787,22 @@ async function converterGrupo(doc: Document, molde: Candidato): Promise<Bruto> {
     ...c,
   }));
 
-  if (camadas.length === 0) {
+  if (camadas.length === 0 && !corFundo) {
+    const imagens = raizMolde.querySelectorAll('image').length;
     throw new ErroDeMolde(
-      'Não foi encontrada nenhuma cor recolorível dentro do molde. ' +
-        'Verifique se a arte tem preenchimento ou traço com cor sólida.',
+      'Não encontrei nenhuma cor dentro do molde. ' +
+        (imagens > 0
+          ? 'A arte está em imagem (bitmap), que não dá para recolorir: no Corel, envie-a em vetor.'
+          : naoRecoloriveis > 0
+            ? 'A arte usa padrões (textura repetida): converta-os em vetores com cor.'
+            : 'Verifique se a arte tem preenchimento ou traço com cor.'),
     );
+  }
+  if (camadas.length === 0) {
+    avisos.push(`Modelo liso: só a cor base (${corFundo}), sem camadas de arte.`);
+  }
+  if (degrades > 0) {
+    avisos.push(`${degrades} forma(s) com degradê: cada cor do degradê fica editável no painel de cores.`);
   }
   if (!corFundo) {
     // REGRA da casa: a arte abraça o molde TODO, sem espaços vazios. Sem
@@ -699,7 +825,7 @@ async function converterGrupo(doc: Document, molde: Candidato): Promise<Bruto> {
   }
   if (naoRecoloriveis > 0) {
     avisos.push(
-      `${naoRecoloriveis} forma(s) com gradiente ou padrão foram ignoradas: `
+      `${naoRecoloriveis} forma(s) com padrão (textura) foram ignoradas: `
         + 'não é possível trocar-lhes a cor.',
     );
   }
@@ -754,7 +880,17 @@ function montarLados(
 
   const fundoCor = entradas.map(([, b]) => (b.fundoReal ? b.corFundo : null)).find(Boolean) ?? null;
   if (fundoCor) nova('fundo', fundoCor);
-  for (const [, b] of entradas) for (const c of b.camadas) nova(`arte:${c.cor}`, c.cor);
+  for (const [, b] of entradas) {
+    b.camadas.forEach((c, i) => {
+      const chave = `arte:${c.chave}`;
+      if (familias.some((f) => f.chave === chave)) return;
+      // entra antes da primeira camada que, neste lado, se pinta depois dela
+      const depois = b.camadas.slice(i + 1)
+        .map((d) => familias.findIndex((f) => f.chave === `arte:${d.chave}`))
+        .find((k) => k >= 0);
+      familias.splice(depois ?? familias.length, 0, { chave, cor: c.cor });
+    });
+  }
   const mangas = (b: Bruto) => (camisola ? [b.soltas.mangaEsq, b.soltas.mangaDir] : []);
   for (const [, b] of entradas) for (const cor of mangas(b)) if (cor) nova(`manga:${cor}`, cor);
 
@@ -766,7 +902,7 @@ function montarLados(
       if (f.chave === 'fundo' && b.fundoReal) {
         svg = `<path fill="${f.cor}" d="${doFundo(lado, q)}"/>`;
       } else if (f.chave.startsWith('arte:')) {
-        svg = b.camadas.find((c) => c.cor === f.cor)?.svg ?? '<g/>';
+        svg = b.camadas.find((c) => `arte:${c.chave}` === f.chave)?.svg ?? '<g/>';
       } else if (f.chave.startsWith('manga:')) {
         const d = (['Esq', 'Dir'] as const)
           .filter((le) => b.soltas[`manga${le}`] === f.cor)

@@ -11,6 +11,10 @@
 > - opcionalmente um retângulo-guia `QUADRO` (sem preenchimento, traço finíssimo). Sem ele, o quadro é
 >   o corpo + gola + mangas.
 >
+> **Cores aceites:** cores lisas, **degradês** (cada cor do degradê fica editável) e camisola de uma só
+> cor (sem arte). Não entram: arte em imagem (bitmap) e preenchimentos de padrão/textura — no Corel,
+> converta-os em vetores.
+>
 > O painel monta cada lado no padrão da casa (fundo, arte, mangas pela costura real do designer) e
 > alinha as camadas de cor entre a frente e o verso. Se o ficheiro vier com o verso à esquerda, o
 > painel tem o botão «Trocar frente e verso». O resto deste guia descreve o formato antigo

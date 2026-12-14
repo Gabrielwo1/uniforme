@@ -206,8 +206,8 @@ export function instanciar(svgInterno: string, uid: string): string {
  */
 export function forcarCor(svgInterno: string, cor: string): string {
   return svgInterno
-    .replace(/fill="(?!none")[^"]*"/g, `fill="${cor}"`)
-    .replace(/stroke="(?!none")[^"]*"/g, `stroke="${cor}"`)
-    .replace(/fill:\s*(?!none)[^;"']+/g, `fill:${cor}`)
-    .replace(/stroke:\s*(?!none)[^;"']+/g, `stroke:${cor}`);
+    .replace(/fill="(?!none"|url\()[^"]*"/g, `fill="${cor}"`)
+    .replace(/stroke="(?!none"|url\()[^"]*"/g, `stroke="${cor}"`)
+    .replace(/fill:\s*(?!none|url\()[^;"']+/g, `fill:${cor}`)
+    .replace(/stroke:\s*(?!none|url\()[^;"']+/g, `stroke:${cor}`);
 }
