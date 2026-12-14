@@ -1,5 +1,6 @@
-import type { LadoKit, PecaKit } from '@/types/kit';
-import { registarEstampas } from './kitDemo';
+import type { ModeloConvertido } from './converterMolde';
+import type { Estampa, LadoKit, PecaKit } from '@/types/kit';
+import { registarEstampas, corteComArte } from './kitDemo';
 import { AMOSTRAS, CAIXAS, type Caixa } from './kitCaixas';
 import { fetchKitTemplates, type KitTemplateRow } from './api';
 import * as milan from './estampas/milanDados';
@@ -107,48 +108,64 @@ function naCaixa(dados: DadosTema, svg: string, c: Caixa, lado: LadoKit, peca: P
   return `<g transform="${t}">${svg.split('__L__').join(`${peca}-${lado}`)}</g>`;
 }
 
-function registar(tema: Tema) {
-  registarEstampas(
-    (['camisola', 'calcao', 'meiao'] as PecaKit[]).map((peca) => {
-      // arte por peça e por LADO quando o tema a tem; senão a arte única
-      // do tema serve os dois lados (temas planos, tipo riscas)
-      const porLado = tema.porPeca
-        ? tema.porPeca[peca]
-        : tema.dados && { frente: tema.dados, verso: tema.dados };
-      const frente = porLado?.frente;
-      const verso = porLado?.verso ?? frente;
-      // as famílias de cor são POSICIONAIS e partilhadas entre os lados:
-      // a camada i pinta a frente E as costas com o mesmo controlo
-      const n = Math.max(frente?.CAMADAS.length ?? 0, verso?.CAMADAS.length ?? 0);
+function estampaDoTema(tema: Tema, peca: PecaKit): Estampa {
+  // arte por peça e por LADO quando o tema a tem; senão a arte única
+  // do tema serve os dois lados (temas planos, tipo riscas)
+  const porLado = tema.porPeca
+    ? tema.porPeca[peca]
+    : tema.dados && { frente: tema.dados, verso: tema.dados };
+  const frente = porLado?.frente;
+  const verso = porLado?.verso ?? frente;
+  // as famílias de cor são POSICIONAIS e partilhadas entre os lados:
+  // a camada i pinta a frente E as costas com o mesmo controlo
+  const n = Math.max(frente?.CAMADAS.length ?? 0, verso?.CAMADAS.length ?? 0);
+  return {
+    id: `${tema.id}-${peca}`,
+    codModelo: tema.codModelo,
+    nome: tema.nome,
+    peca,
+    corBasePadrao: fundoDe(tema, frente),
+    coresZonasPadrao: frente?.CORES_ZONAS ?? undefined,
+    golaEstilo: corteComArte(frente?.GOLA_ESTILO, n > 0),
+    amostraViewBox: AMOSTRAS[peca],
+    camadas: Array.from({ length: n }, (_, i) => {
+      const cf = frente?.CAMADAS[i];
+      const cv = verso?.CAMADAS[i];
       return {
-        id: `${tema.id}-${peca}`,
-        codModelo: tema.codModelo,
-        nome: tema.nome,
-        peca,
-        corBasePadrao: fundoDe(tema, frente),
-        coresZonasPadrao: frente?.CORES_ZONAS ?? undefined,
-        golaEstilo: frente?.GOLA_ESTILO ?? undefined,
-        amostraViewBox: AMOSTRAS[peca],
-        camadas: Array.from({ length: n }, (_, i) => {
-          const cf = frente?.CAMADAS[i];
-          const cv = verso?.CAMADAS[i];
-          return {
-            id: (cf ?? cv)!.id,
-            nome: `Camada ${letraDaCamada(i)}`,
-            corPadrao: (cf ?? cv)!.cor,
-            desenho: {
-              ...(cf && {
-                frente: naCaixa(frente!, cf.svg, CAIXAS[peca].frente, 'frente', peca),
-              }),
-              ...(cv && {
-                verso: naCaixa(verso!, cv.svg, CAIXAS[peca].verso, 'verso', peca),
-              }),
-            },
-          };
-        }),
+        id: (cf ?? cv)!.id,
+        nome: `Camada ${letraDaCamada(i)}`,
+        corPadrao: (cf ?? cv)!.cor,
+        desenho: {
+          ...(cf && { frente: naCaixa(frente!, cf.svg, CAIXAS[peca].frente, 'frente', peca) }),
+          ...(cv && { verso: naCaixa(verso!, cv.svg, CAIXAS[peca].verso, 'verso', peca) }),
+        },
       };
     }),
-  );
+  };
+}
+
+function registar(tema: Tema) {
+  registarEstampas((['camisola', 'calcao', 'meiao'] as PecaKit[]).map((peca) => estampaDoTema(tema, peca)));
+}
+
+/** A camisola tal como o simulador a vai mostrar, para a prévia do painel (ainda não gravada). */
+export function estampaDePrevia(
+  modelo: ModeloConvertido,
+  golaEstilo: string | null,
+): Estampa {
+  const porLado: Partial<Record<LadoKit, DadosTema>> = {};
+  for (const lado of ['frente', 'verso'] as const) {
+    const m = modelo[lado];
+    if (!m) continue;
+    porLado[lado] = {
+      QUADRO: m.quadro,
+      COR_FUNDO: m.corFundo,
+      CAMADAS: m.camadas,
+      CORES_ZONAS: m.coresZonas,
+      GOLA_ESTILO: golaEstilo,
+    };
+  }
+  return estampaDoTema({ id: 'previa', nome: 'Prévia', codModelo: '000', porPeca: { camisola: porLado } }, 'camisola');
 }
 
 /** Temas que vieram no código, convertidos por nós. */

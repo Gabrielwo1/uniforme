@@ -11,6 +11,10 @@
 > - opcionalmente um retângulo-guia `QUADRO` (sem preenchimento, traço finíssimo). Sem ele, o quadro é
 >   o corpo + gola + mangas.
 >
+> **Camiseta:** antes de carregar o SVG da camisola, o painel pergunta para qual das três é o template
+> (Padrão, Gola V Raglan ou Polo Triângulo) e mostra-o no boneco. Na Raglan e na Polo a arte preenche o
+> tronco; as mangas têm cor lisa própria.
+>
 > **Cores aceites:** cores lisas, **degradês** (cada cor do degradê fica editável) e camisola de uma só
 > cor (sem arte). Não entram: arte em imagem (bitmap) e preenchimentos de padrão/textura — no Corel,
 > converta-os em vetores.

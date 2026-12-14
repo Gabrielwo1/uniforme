@@ -96,17 +96,28 @@ const CORTES: Record<string, Record<LadoKit, (ParteCorte | 'pele')[]>> = {
   },
 };
 
+// a polo com estampa própria dispensa os painéis laterais, que a tapavam
+CORTES['polo-arte'] = {
+  frente: CORTES.polo.frente.filter((p) => p === 'pele' || p[0] !== 'lateral'),
+  verso: CORTES.polo.verso,
+};
+
+/** O corte com que um modelo se desenha, conforme traga ou não arte. */
+export const corteComArte = (golaEstilo: string | null | undefined, temArte: boolean) =>
+  golaEstilo === 'polo' && temArte ? 'polo-arte' : golaEstilo ?? undefined;
+
 /** O estilo pedido é um corte inteiro (e não só uma gola sobre a camisola de sempre)? */
 export const eCorte = (golaEstilo?: string): boolean => !!golaEstilo && golaEstilo in CORTES;
 
 function moldeDeCorte(corte: string, lado: LadoKit): MoldePeca {
   const tela = TELAS.camisola;
   const pilha = CORTES[corte][lado];
+  const pasta = corte.replace('-arte', '');
   const zonas: ZonaPeca[] = pilha
     .filter((p): p is ParteCorte => p !== 'pele')
     .map(([id, nome, corPadrao]) => ({
       id, nome, corPadrao,
-      imagem: `${RAIZ_MOLDES}/corte-${corte}-${id}-${lado}.png`,
+      imagem: `${RAIZ_MOLDES}/corte-${pasta}-${id}-${lado}.png`,
       ...(id === 'corpo' && { recebeEstampa: true }),
     }));
   return {
@@ -114,7 +125,7 @@ function moldeDeCorte(corte: string, lado: LadoKit): MoldePeca {
     lado,
     viewBox: `0 0 ${tela.w} ${tela.h}`,
     zonas,
-    detalhes: `<image href="${RAIZ_MOLDES}/corte-${corte}-pele-${lado}.png" x="0" y="0" width="${tela.w}" height="${tela.h}"/>`,
+    detalhes: `<image href="${RAIZ_MOLDES}/corte-${pasta}-pele-${lado}.png" x="0" y="0" width="${tela.w}" height="${tela.h}"/>`,
     detalhesEm: pilha.indexOf('pele'),
   };
 }

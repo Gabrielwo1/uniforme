@@ -99,6 +99,9 @@ export interface ModeloConvertido {
   avisos: string[];
 }
 
+/** Os cortes de camisola do designer; sem valor = a camisola padrão (gola redonda). */
+export type CorteCamisola = 'raglan' | 'polo';
+
 /** O ficheiro não é um molde: nada a converter, e a razão explicada. */
 export class ErroDeMolde extends Error {}
 
@@ -871,6 +874,7 @@ const maiusculas = (c: string | undefined) => (c ? c.toUpperCase() : undefined);
 function montarLados(
   lados: Partial<Record<LadoKit, Bruto>>,
   camisola: boolean,
+  corte?: CorteCamisola,
 ): Partial<Record<LadoKit, MoldeConvertido>> {
   const entradas = Object.entries(lados) as [LadoKit, Bruto][];
   const familias: { chave: string; cor: string }[] = [];
@@ -891,13 +895,17 @@ function montarLados(
       familias.splice(depois ?? familias.length, 0, { chave, cor: c.cor });
     });
   }
-  const mangas = (b: Bruto) => (camisola ? [b.soltas.mangaEsq, b.soltas.mangaDir] : []);
+  // nos cortes novos as mangas são peças com cor própria; só a camisola padrão as pinta na arte
+  const mangas = (b: Bruto) => (camisola && !corte ? [b.soltas.mangaEsq, b.soltas.mangaDir] : []);
   for (const [, b] of entradas) for (const cor of mangas(b)) if (cor) nova(`manga:${cor}`, cor);
+
+  // num corte novo sem arte, as cores vivem só nas zonas (como nos modelos lisos já gravados)
+  const semArte = !!corte && !familias.some((f) => f.chave.startsWith('arte:'));
 
   const saida: Partial<Record<LadoKit, MoldeConvertido>> = {};
   for (const [lado, b] of entradas) {
     const q = b.quadro;
-    const camadas = familias.map((f, i) => {
+    const camadas = (semArte ? [] : familias).map((f, i) => {
       let svg = '<g/>';
       if (f.chave === 'fundo' && b.fundoReal) {
         svg = `<path fill="${f.cor}" d="${doFundo(lado, q)}"/>`;
@@ -915,6 +923,17 @@ function montarLados(
     const gola = maiusculas(b.soltas.gola), punho = maiusculas(b.soltas.punho);
     if (camisola && gola) zonas.gola = gola;
     if (camisola && punho) zonas.mangas = punho;
+    if (camisola && corte) {
+      // um corte define TODAS as suas zonas, senão ficavam as cores do modelo anterior
+      const fundo = maiusculas(b.corFundo ?? undefined) ?? '#221F20';
+      const manga = maiusculas(b.soltas.mangaEsq ?? b.soltas.mangaDir) ?? fundo;
+      Object.assign(zonas, { gola: gola ?? fundo, manga });
+      if (corte === 'polo') {
+        Object.assign(zonas, { mangas: punho ?? manga, triangulo: gola ?? fundo });
+        // com arte não há painéis laterais, que a tapavam
+        if (semArte) zonas.lateral = fundo;
+      } else delete zonas.mangas;
+    }
     saida[lado] = {
       quadro: q,
       corFundo: b.corFundo,
@@ -928,7 +947,7 @@ function montarLados(
 
 export async function converterModelo(
   textoSvg: string,
-  opcoes: { camisola?: boolean; trocar?: boolean } = {},
+  opcoes: { camisola?: boolean; trocar?: boolean; corte?: CorteCamisola } = {},
 ): Promise<ModeloConvertido> {
   const doc = new DOMParser().parseFromString(textoSvg, 'image/svg+xml');
   if (doc.querySelector('parsererror')) {
@@ -996,7 +1015,11 @@ export async function converterModelo(
   }
 
   const camisola = opcoes.camisola ?? false;
-  const lados = montarLados(brutos, camisola);
+  const lados = montarLados(brutos, camisola, opcoes.corte);
+  const f = brutos.frente?.soltas;
+  if (opcoes.corte && f?.mangaEsq && f.mangaDir && f.mangaEsq !== f.mangaDir) {
+    avisos.push('As duas mangas têm cores diferentes: neste corte há uma só cor de manga (ficou a esquerda).');
+  }
   for (const l of Object.values(lados)) {
     if (l.camadas.length > 8) {
       avisos.push(

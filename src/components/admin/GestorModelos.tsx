@@ -21,7 +21,13 @@ import {
   pesoAproximado,
   type ModeloConvertido,
   type MoldeConvertido,
+  type CorteCamisola,
 } from '@/lib/converterMolde';
+import { estampaDePrevia } from '@/lib/kitReal';
+import { corteComArte, moldeDemo } from '@/lib/kitDemo';
+import type { Estampa, PecaConfig } from '@/types/kit';
+import { CamadaFixa } from '../kit/CamadaFixa';
+import { PecaMockup } from '../kit/PecaMockup';
 import { LADOS_KIT, LADO_LABEL, PECAS_KIT, PECA_LABEL, type PecaKit } from '@/types/kit';
 import { cn } from '@/lib/utils';
 import { Button } from '../ui/button';
@@ -52,6 +58,18 @@ type Estado =
   | { fase: 'erro'; mensagem: string; ficheiro: string }
   | { fase: 'pronto'; modelo: ModeloConvertido; ficheiro: string; texto: string; trocado: boolean };
 
+/** As três camisetas em uso: cada template é encaixado na escolhida. */
+type Camiseta = 'padrao' | CorteCamisola;
+const CAMISETAS: { id: Camiseta; nome: string }[] = [
+  { id: 'padrao', nome: 'Padrão (gola redonda)' },
+  { id: 'raglan', nome: 'Gola V Raglan' },
+  { id: 'polo', nome: 'Polo Triângulo' },
+];
+const corteDe = (c: Camiseta): CorteCamisola | undefined => (c === 'padrao' ? undefined : c);
+const NOME_ZONA: Record<string, string> = {
+  gola: 'Gola', manga: 'Mangas', mangas: 'Punhos', triangulo: 'Triângulo', lateral: 'Laterais',
+};
+
 export function GestorModelos() {
   const codigo = useAdminStore((s) => s.codigo)!;
   const [nome, setNome] = useState('');
@@ -62,6 +80,8 @@ export function GestorModelos() {
     meiao: { fase: 'vazio' },
   });
   const [aGuardar, setAGuardar] = useState(false);
+  // sem escolha por omissão: a pergunta é feita em cada modelo novo
+  const [camiseta, setCamiseta] = useState<Camiseta | null>(null);
   const [guardados, setGuardados] = useState<KitTemplateRow[] | null>(null);
 
   const recarregar = () => admin.modelos(codigo).then(setGuardados);
@@ -72,7 +92,16 @@ export function GestorModelos() {
   const prontas = PECAS_KIT.filter((p) => pecas[p].fase === 'pronto');
   const podeGuardar = nome.trim() !== '' && codModelo.trim() !== '' && prontas.length > 0;
 
+  const escolher = async (c: Camiseta) => {
+    setCamiseta(c);
+    const atual = pecas.camisola;
+    if (atual.fase !== 'pronto') return;
+    const modelo = await converterModelo(atual.texto, { camisola: true, trocar: atual.trocado, corte: corteDe(c) });
+    setPecas((v) => ({ ...v, camisola: { ...atual, modelo } }));
+  };
+
   const limpar = () => {
+    setCamiseta(null);
     setNome('');
     setCodModelo('');
     setPecas({ camisola: { fase: 'vazio' }, calcao: { fase: 'vazio' }, meiao: { fase: 'vazio' } });
@@ -100,6 +129,8 @@ export function GestorModelos() {
             camadas: molde.camadas,
             // gola e punhos: lidos das peças soltas do molde (só a camisola)
             cores_zonas: molde.coresZonas,
+            // em que camiseta o template encaixa (a padrão não tem estilo)
+            ...(peca === 'camisola' && camiseta && { gola_estilo: corteDe(camiseta) ?? null }),
           });
         }
       }
@@ -151,11 +182,35 @@ export function GestorModelos() {
           </label>
         </div>
 
+        <fieldset className="space-y-1.5">
+          <legend className="text-[11px] font-bold uppercase tracking-wide text-muted-foreground">
+            Para qual camiseta é o template?
+          </legend>
+          <div className="grid grid-cols-3 gap-2 sm:max-w-md">
+            {CAMISETAS.map((c) => (
+              <button
+                key={c.id}
+                type="button"
+                aria-pressed={camiseta === c.id}
+                onClick={() => escolher(c.id)}
+                className={cn(
+                  'space-y-1 rounded-lg border-2 p-1.5 transition',
+                  camiseta === c.id ? 'border-primary bg-primary/10' : 'border-border hover:border-foreground/40',
+                )}
+              >
+                <NoBoneco lado="frente" camiseta={c.id} />
+                <span className="block text-[11px] font-bold leading-tight">{c.nome}</span>
+              </button>
+            ))}
+          </div>
+        </fieldset>
+
         <div className="grid gap-3 lg:grid-cols-3">
           {PECAS_KIT.map((peca) => (
             <ZonaDaPeca
               key={peca}
               peca={peca}
+              camiseta={camiseta}
               estado={pecas[peca]}
               onEstado={(e) => setPecas((v) => ({ ...v, [peca]: e }))}
             />
@@ -200,18 +255,26 @@ export function GestorModelos() {
 /** Uma peça: largar o ficheiro, ver o que saiu de lá. */
 function ZonaDaPeca({
   peca,
+  camiseta,
   estado,
   onEstado,
 }: {
   peca: PecaKit;
+  camiseta: Camiseta | null;
   estado: Estado;
   onEstado: (e: Estado) => void;
 }) {
   const [sobre, setSobre] = useState(false);
 
+  const porEscolher = peca === 'camisola' && !camiseta;
+
   const converter = async (texto: string, ficheiro: string, trocado: boolean) => {
     try {
-      const modelo = await converterModelo(texto, { camisola: peca === 'camisola', trocar: trocado });
+      const modelo = await converterModelo(texto, {
+        camisola: peca === 'camisola',
+        trocar: trocado,
+        corte: peca === 'camisola' && camiseta ? corteDe(camiseta) : undefined,
+      });
       onEstado({ fase: 'pronto', modelo, ficheiro, texto, trocado });
     } catch (e) {
       onEstado({
@@ -225,6 +288,10 @@ function ZonaDaPeca({
 
   const ler = async (f: File | undefined) => {
     if (!f) return;
+    if (porEscolher) {
+      toast.error('Escolha primeiro para qual camiseta é o template.');
+      return;
+    }
     if (!/\.svg$/i.test(f.name)) {
       onEstado({ fase: 'erro', ficheiro: f.name, mensagem: 'O ficheiro tem de ser .svg.' });
       return;
@@ -265,7 +332,13 @@ function ZonaDaPeca({
         )}
       </div>
 
-      {estado.fase === 'vazio' && (
+      {estado.fase === 'vazio' && porEscolher && (
+        <p className="py-5 text-center text-[11px] text-muted-foreground">
+          Escolha primeiro a camiseta acima.
+        </p>
+      )}
+
+      {estado.fase === 'vazio' && !porEscolher && (
         <label className="flex cursor-pointer flex-col items-center gap-1.5 py-5 text-center">
           <FileUp className="h-5 w-5 text-muted-foreground" />
           <span className="text-[11px] text-muted-foreground">
@@ -297,6 +370,7 @@ function ZonaDaPeca({
           modelo={estado.modelo}
           ficheiro={estado.ficheiro}
           peca={peca}
+          camiseta={camiseta}
           aTrocar={() => converter(estado.texto, estado.ficheiro, !estado.trocado)}
         />
       )}
@@ -310,17 +384,21 @@ function Resultado({
   modelo,
   ficheiro,
   peca,
+  camiseta,
   aTrocar,
 }: {
   modelo: ModeloConvertido;
   ficheiro: string;
   peca: PecaKit;
+  camiseta: Camiseta | null;
   aTrocar: () => void;
 }) {
   const { frente, verso } = modelo;
   const avisos = [...new Set([...modelo.avisos, ...(frente?.avisos ?? []), ...(verso?.avisos ?? [])])];
   const camadas = (frente ?? verso)!.camadas;
   const zonas = (frente ?? verso)!.coresZonas;
+  const estampa =
+    peca === 'camisola' && camiseta ? estampaDePrevia(modelo, corteDe(camiseta) ?? null) : undefined;
   const kb = Math.round(((frente ? pesoAproximado(frente) : 0) + (verso ? pesoAproximado(verso) : 0)) / 1024);
 
   return (
@@ -328,9 +406,18 @@ function Resultado({
       <p className="truncate text-[11px] font-semibold">{ficheiro}</p>
 
       <div className="grid grid-cols-2 gap-1.5">
-        {LADOS_KIT.map((lado) => (
-          <PreviaLado key={lado} lado={lado} molde={modelo[lado]} silhueta={peca === 'camisola'} />
-        ))}
+        {LADOS_KIT.map((lado) =>
+          estampa && camiseta && modelo[lado] ? (
+            <div key={lado} className="space-y-0.5">
+              <div className="rounded-md border bg-muted/40">
+                <NoBoneco lado={lado} camiseta={camiseta} estampa={estampa} />
+              </div>
+              <p className="text-center text-[10px] font-semibold text-muted-foreground">{LADO_LABEL[lado]}</p>
+            </div>
+          ) : (
+            <PreviaLado key={lado} lado={lado} molde={modelo[lado]} />
+          ),
+        )}
       </div>
       {frente && verso && (
         <button
@@ -361,7 +448,7 @@ function Resultado({
           {Object.entries(zonas).map(([zona, cor]) => (
             <span key={zona} className="flex items-center gap-1">
               <span className="h-3 w-3 rounded-sm border" style={{ backgroundColor: cor }} />
-              {zona === 'gola' ? 'Gola' : 'Punhos'}
+              {NOME_ZONA[zona] ?? zona}
             </span>
           ))}
         </div>
@@ -377,56 +464,58 @@ function Resultado({
   );
 }
 
-/** Caixa da camisola no palco (x, y, w, h) nas máscaras 1520×2460 — de scripts/costuras.py. */
-const CAIXA_MASCARA = {
-  frente: { x: 384, y: 410, w: 710, h: 824 },
-  verso: { x: 292, y: 396, w: 733, h: 878 },
-} as const;
+/** Janela do palco (x, y, w, h) à volta da camisola, na tela 1520×2460. */
+const JANELA = { frente: [330, 330, 820, 960], verso: [250, 320, 820, 1000] } as const;
 
-/** A camisola recortada pela silhueta REAL do palco (corpo + mangas), como o simulador a mostra:
-    sem isto as mangas, que passam muito para fora do molde, parecem manchas enormes. */
-function estiloSilhueta(lado: 'frente' | 'verso'): React.CSSProperties {
-  const { x, y, w, h } = CAIXA_MASCARA[lado];
-  const imagens = [`vestida-camisola-${lado}`, `vestida-manga-${lado}`]
-    .map((n) => `url(/moldes/jog/${n}.png)`)
-    .join(',');
-  const tamanho = `${(1520 / w) * 100}% ${(2460 / h) * 100}%`;
-  const posicao = `${(x / (1520 - w)) * 100}% ${(y / (2460 - h)) * 100}%`;
-  return {
-    aspectRatio: `${w} / ${h}`,
-    maskImage: imagens,
-    maskSize: `${tamanho},${tamanho}`,
-    maskPosition: `${posicao},${posicao}`,
-    maskRepeat: 'no-repeat',
-    WebkitMaskImage: imagens,
-    WebkitMaskSize: `${tamanho},${tamanho}`,
-    WebkitMaskPosition: `${posicao},${posicao}`,
-    WebkitMaskRepeat: 'no-repeat',
-  };
-}
-
-function PreviaLado({
+/** A camisola no boneco, pelo mesmo motor do simulador — o que se vê aqui é o que o cliente vê. */
+function NoBoneco({
   lado,
-  molde,
-  silhueta,
+  camiseta,
+  estampa,
 }: {
   lado: 'frente' | 'verso';
-  molde: MoldeConvertido | null;
-  silhueta: boolean;
+  camiseta: Camiseta;
+  estampa?: Estampa;
 }) {
+  const golaEstilo = corteComArte(corteDe(camiseta), !!estampa?.camadas.length);
+  const molde = moldeDemo('camisola', lado, golaEstilo);
+  // sem estampa (os botões de escolha): cores neutras, que deixam ler o corte
+  const lisa: Estampa = {
+    id: 'escolha', codModelo: '000', nome: '', peca: 'camisola', corBasePadrao: '#d9d9d9', camadas: [],
+  };
+  const coresZonas: Record<string, string> = estampa
+    ? { corpo: estampa.corBasePadrao, ...estampa.coresZonasPadrao }
+    : Object.fromEntries(molde.zonas.map((z) => [z.id, z.id === 'corpo' || z.id === 'lateral' ? '#d9d9d9' : '#1f2a44']));
+  const config: PecaConfig = { estampaId: (estampa ?? lisa).id, coresZonas, cores: {} };
+  const [x, y, w, h] = JANELA[lado];
+  return (
+    <div className="relative w-full overflow-hidden rounded-md" style={{ aspectRatio: `${w} / ${h}` }}>
+      <div
+        className="absolute"
+        style={{
+          width: `${(1520 / w) * 100}%`,
+          height: `${(2460 / h) * 100}%`,
+          left: `${(-x / w) * 100}%`,
+          top: `${(-y / h) * 100}%`,
+        }}
+      >
+        <CamadaFixa tipo="jogador" lado={lado} className="z-0" />
+        <PecaMockup molde={molde} estampa={estampa ?? lisa} config={config} className="absolute inset-0 z-10" />
+      </div>
+    </div>
+  );
+}
+
+/** Calção e meião: a arte recortada pela caixa do molde. */
+function PreviaLado({ lado, molde }: { lado: 'frente' | 'verso'; molde: MoldeConvertido | null }) {
   return (
     <div className="space-y-0.5">
       <div className="flex h-36 items-center justify-center overflow-hidden rounded-md border bg-muted/40">
         {molde ? (
-          <div
-            className="h-full"
-            style={{ backgroundColor: molde.corFundo ?? undefined, ...(silhueta ? estiloSilhueta(lado) : {}) }}
-          >
+          <div className="h-full" style={{ backgroundColor: molde.corFundo ?? undefined }}>
             <svg
               viewBox={`${molde.quadro.x} ${molde.quadro.y} ${molde.quadro.w} ${molde.quadro.h}`}
               className="h-full w-full"
-              // a arte estica ao molde nos dois eixos, como no palco
-              preserveAspectRatio={silhueta ? 'none' : 'xMidYMid meet'}
             >
               {molde.camadas.map((c) => (
                 <g key={c.id} dangerouslySetInnerHTML={{ __html: c.svg.split('__U__').join(`adm${lado}`) }} />
@@ -478,6 +567,12 @@ function ListaGuardados({
                 )}
               >
                 <span className="text-xs font-semibold">{PECA_LABEL[p.peca]}</span>
+                {p.peca === 'camisola' && (
+                  <span className="text-[10px] text-muted-foreground">
+                    {CAMISETAS.find((c) => c.id === (p.gola_estilo ?? 'padrao'))?.nome ?? 'gola antiga'}
+                    {p.lado === 'verso' ? ' · verso' : ' · frente'}
+                  </span>
+                )}
                 <span className="flex gap-0.5">
                   {p.camadas.map((c) => (
                     <span
