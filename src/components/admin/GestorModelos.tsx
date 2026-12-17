@@ -301,11 +301,17 @@ function ZonaDaPeca({
       // depois de subir, o cliente confirma o que é cada cor (base, camadas, mangas…)
       if (peca === 'camisola' && ((modelo.frente ?? modelo.verso)?.camadas.length ?? 0) > 0) aLigar();
     } catch (e) {
+      // um erro que não é "do molde" é uma falha interna: mostra o motivo (e deixa o rasto na consola)
+      // para se perceber o que o ficheiro tem de diferente
+      if (!(e instanceof ErroDeMolde)) console.error('[importar]', ficheiro, e);
+      const detalhe = e instanceof Error ? e.message.slice(0, 160) : String(e).slice(0, 160);
       onEstado({
         fase: 'erro',
         ficheiro,
         mensagem:
-          e instanceof ErroDeMolde ? e.message : 'Não foi possível ler este ficheiro.',
+          e instanceof ErroDeMolde
+            ? e.message
+            : `Não foi possível ler este ficheiro. Motivo técnico: ${detalhe}`,
       });
     }
   };
