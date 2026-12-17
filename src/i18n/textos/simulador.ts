@@ -50,6 +50,7 @@ export const SIMULADOR: Linha[] = [
   ["Gola 2", "Collar 2", "Cuello 2", "Col 2", "Kragen 2", "Colletto 2"],
   ["Punhos", "Cuffs", "Puños", "Poignets", "Bündchen", "Polsini"],
   ["Mangas", "Sleeves", "Mangas", "Manches", "Ärmel", "Maniche"],
+  ["Cinto", "Waistband", "Cinturilla", "Bande de taille", "Saumbündchen", "Fascia in vita"],
   ["Triângulo", "Neck triangle", "Triángulo", "Triangle", "Halsdreieck", "Triangolo"],
   ["Laterais", "Side panels", "Laterales", "Empiècements latéraux", "Seitenteile", "Inserti laterali"],
   ["Gola V Raglan", "Raglan V-neck", "Raglán cuello en V", "Raglan col en V", "Raglan V-Ausschnitt", "Raglan collo a V"],

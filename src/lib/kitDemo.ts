@@ -84,9 +84,12 @@ const GOLA_ESTILOS: Record<
 type ParteCorte = [id: string, nome: string, cor: string];
 const CORTES: Record<string, Record<LadoKit, (ParteCorte | 'pele')[]>> = {
   raglan: {
-    // a cabeça fica por baixo da gola e das mangas: a tira da manga passa por cima do pescoço
-    frente: [['corpo', 'Cor base', '#EC282D'], 'pele', ['gola', 'Gola', '#EC282D'], ['manga', 'Mangas', '#363794']],
-    verso: ['pele', ['corpo', 'Cor base', '#EC282D'], ['manga', 'Mangas', '#363794'], ['gola', 'Gola', '#EC282D']],
+    // a gola fica por baixo das mangas: o azul sobe por cima dela até ao pescoço, à frente e atrás.
+    // Os punhos e o cinto são as tiras finas do designer (cada uma com a sua cor)
+    frente: [['corpo', 'Cor base', '#EC282D'], 'pele', ['gola', 'Gola', '#EC282D'], ['manga', 'Mangas', '#363794'],
+      ['mangas', 'Punhos', '#EC282D'], ['cinto', 'Cinto', '#363794']],
+    verso: ['pele', ['corpo', 'Cor base', '#EC282D'], ['gola', 'Gola', '#EC282D'], ['manga', 'Mangas', '#363794'],
+      ['mangas', 'Punhos', '#EC282D'], ['cinto', 'Cinto', '#363794']],
   },
   polo: {
     frente: [['corpo', 'Cor base', '#EC282D'], ['lateral', 'Laterais', '#FFFFFF'], ['manga', 'Mangas', '#F5F5F5'],

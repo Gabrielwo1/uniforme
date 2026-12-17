@@ -330,12 +330,27 @@ def fechar_ombros_polo(corpo_rgb, corpo, gola, pele):
             pele[y, faixa[cob > 0], 3] = 0
 
 
-def juntar(rgb, alfa, tira):
-    """A zona passa a incluir a tira, com o seu próprio sombreado estendido até lá."""
-    novo = (tira > 0.01) & (alfa < 0.99)
-    out = rgb.copy()
-    out[novo] = cheio(rgb, alfa > 0.99)[novo]
-    return out, np.maximum(alfa, tira)
+def rente_a_barra(corpo, barra):
+    """A tira da barra é a ponta da camisola: o corpo acaba no fundo dela (sem orla vermelha
+    por baixo do azul). Nas pontas, onde a tira já acabou, vale o fundo da última coluna dela."""
+    out = corpo.copy()
+    yy = np.arange(H)
+    cols = np.where((barra > 0.5).any(0))[0]
+    fundo = {x: np.where(barra[:, x] > 0.5)[0].max() - 0.5 for x in cols}
+    for x in range(cols[0] - 12, cols[-1] + 13):
+        f = fundo[min(max(x, cols[0]), cols[-1])]
+        out[:, x] = out[:, x] * np.clip(f + 0.5 - yy, 0, 1)
+    return out
+
+
+def sem_asas_da_gola(gola, manga):
+    """Nas costas a gola não passa por fora do azul: onde há manga, a gola começa por baixo do
+    bordo de cima dela (o azul vai até ao pescoço e a gola fica só entre as duas mangas)."""
+    out = gola.copy()
+    for x in np.where((manga > 0.5).any(0))[0]:
+        topo = np.where(manga[:, x] > 0.5)[0].min()
+        out[:topo, x] = 0
+    return out
 
 
 def gravar(nome, rgb, alfa):
@@ -377,6 +392,8 @@ def main():
         bico_do_vao(corpo_rgb, corpo, punho)
         if lado == 'verso':
             corpo, manga = acima_da_gola(corpo, gola), acima_da_gola(manga, gola)
+            if corte == 'raglan':
+                gola = sem_asas_da_gola(gola, manga)
         # migalhas de manga soltas junto ao pescoço (restos de recorte)
         lab, n = ndi.label(manga > 0.3)
         tam = ndi.sum(manga > 0.3, lab, range(1, n + 1))
@@ -395,19 +412,20 @@ def main():
 
         if corte == 'polo' and lado == 'frente':
             fechar_ombros_polo(corpo_rgb, corpo, gola, pele)
-        # no raglan as tiras do designer (acabamento da manga e barra) não são peça à parte —
-        # viam-se como linhas; juntam-se à manga e ao corpo para o contorno ficar igual
-        if corte == 'raglan':
-            manga_rgb, manga = juntar(manga_rgb, manga, punho)
-            corpo_rgb, corpo = juntar(corpo_rgb, corpo, np.minimum(camada(z['cinto'], lado)[1],
-                                                                   ndi.maximum_filter(corpo, 3)))
+        # a tira da barra (raglan) é a ponta da camisola: o corpo acaba nela
+        cinto = None
+        if 'cinto' in z:
+            cinto_rgb, cinto = camada(z['cinto'], lado, corpo_rgb)
+            cinto = np.minimum(cinto, ndi.maximum_filter(corpo, 3))
+            corpo = rente_a_barra(corpo, cinto)
 
         p = f'corte-{corte}-'
         gravar(f'{p}corpo-{lado}', corpo_rgb, corpo)
         gravar(f'{p}manga-{lado}', manga_rgb, manga)
         gravar(f'{p}gola-{lado}', gola_rgb, gola)
-        if corte == 'polo':
-            gravar(f'{p}mangas-{lado}', punho_rgb, punho)
+        gravar(f'{p}mangas-{lado}', punho_rgb, punho)
+        if cinto is not None:
+            gravar(f'{p}cinto-{lado}', cinto_rgb, cinto)
         if 'lateral' in z:
             rgb, a = camada(z['lateral'], lado, corpo_rgb)
             gravar(f'{p}lateral-{lado}', rgb, np.minimum(a, ndi.maximum_filter(corpo, 3)))
