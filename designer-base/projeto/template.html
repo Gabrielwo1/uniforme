@@ -1,0 +1,635 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Simulador de Uniformes</title>
+<meta name="claude:search" content="Simulador de uniformes de futebol com avatar de frente e costas. Escolha o modelo da camisa, troque as cores, coloque nome, número, escudo e patrocínio e veja vestido no avatar. Parecido com um configurador de uniforme esportivo de loja online.">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{--red:#e3262b;--ink:#1d1d1f;--panel:#f4f4f4;--line:#d9d9d9}
+body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);min-height:100vh;overflow-x:hidden;
+ background:#fff}
+header{display:flex;align-items:flex-start;justify-content:space-between;padding:14px 22px;gap:16px}
+.btn-wa{display:flex;align-items:center;gap:10px;background:linear-gradient(90deg,#2f7d14,#43a51d);color:#fff;border-radius:40px;padding:10px 12px 10px 22px;text-decoration:none;font-weight:700;box-shadow:0 3px 10px rgba(0,0,0,.25)}
+.btn-wa small{display:block;font-size:10px;font-weight:600;text-align:center}
+.btn-wa .ic{width:40px;height:40px;border-radius:50%;background:#fff2;display:grid;place-items:center;font-size:22px}
+.tabs{display:flex;gap:10px}
+.tab{width:104px;cursor:pointer;text-align:center;background:none;border:none}
+.tab .box{height:84px;border:2px solid #222;border-top:none;border-radius:0 0 10px 10px;background:#fff;display:grid;place-items:center}
+.tab .box svg{width:58px;height:58px}
+.tab span{display:inline-block;margin-top:5px;background:var(--red);color:#fff;font-size:11px;font-weight:700;padding:3px 7px;border-radius:9px;white-space:nowrap}
+.tab.on .box{border-color:var(--red);box-shadow:0 0 0 2px var(--red) inset}
+.btn-orc{background:linear-gradient(90deg,#b81e1e,#f0641e);color:#fff;border:none;border-radius:12px;font-size:22px;font-weight:700;padding:20px 40px;cursor:pointer;box-shadow:0 3px 10px rgba(0,0,0,.25)}
+main{display:grid;grid-template-columns:340px 1fr 320px;gap:14px;padding:0 14px 20px;align-items:start}
+.panel{background:var(--panel);border:2px solid #222;border-radius:12px;overflow:hidden}
+.ph{display:flex;align-items:center;gap:10px;padding:14px 16px;font-size:16px;font-weight:600;color:#333}
+.ph .circ{width:44px;height:44px;border:2px solid #333;border-radius:50%;display:grid;place-items:center}
+.ph .bars{color:#ccc;letter-spacing:-3px;font-size:28px;font-style:italic;font-weight:300}
+.pc{padding:0 14px 14px}
+.chk{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12px;color:#888;margin-bottom:10px}
+.chk label{display:flex;align-items:center;gap:5px;cursor:pointer}
+.seg{display:flex;border-bottom:1px solid var(--line);margin:0 -14px 10px}
+.seg button{flex:1;background:none;border:none;padding:9px;font-size:13px;cursor:pointer;color:#333}
+.seg button.on{background:var(--red);color:#fff;font-weight:700;clip-path:polygon(0 0,100% 0,92% 100%,0 100%)}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;max-height:470px;overflow:auto;padding-right:4px}
+.mod{cursor:pointer;text-align:center;font-size:11px;color:#555;border-radius:6px;padding:3px}
+.mod img{width:100%;aspect-ratio:1;object-fit:contain;display:block}
+.mod.on{outline:2px solid var(--red)}
+.mod.on .cap{background:#111;color:#fff;font-weight:700}
+.cap{padding:2px 0;border-radius:3px}
+.stage{display:flex;flex-direction:column;align-items:center}
+.tags{display:flex;flex-direction:column;gap:3px;margin-bottom:6px}
+.tags b{background:#1f3b52;color:#fff;font-size:11px;padding:2px 8px;border-radius:9px;text-align:center}
+.views{display:flex;gap:10px;justify-content:center;width:100%}
+.views svg{height:min(78vh,820px);width:auto;filter:drop-shadow(0 10px 14px rgba(0,0,0,.25))}
+.vlabel{text-align:center;font-size:12px;font-weight:700;color:#333}
+.sec{border-top:1px solid var(--line);padding:12px 14px}
+.sec h4{font-size:13px;font-weight:500;color:#444;margin-bottom:10px}
+.sw{display:flex;gap:16px;align-items:flex-end}
+.sw label{display:flex;flex-direction:column;align-items:center;font-size:11px;color:#333;gap:4px}
+.sw input[type=color]{width:36px;height:36px;border:none;padding:0;background:none;cursor:pointer;box-shadow:0 1px 4px rgba(0,0,0,.3)}
+.toggle{display:flex;align-items:center;gap:10px;font-size:13px;padding:6px 14px 12px}
+.pane{display:none}.pane.on{display:block}
+.field{display:flex;flex-direction:column;gap:4px;font-size:12px;color:#444;margin-bottom:10px}
+.field input[type=text],.field input[type=number],.field select{padding:8px;border:1px solid #bbb;border-radius:6px;font-size:14px}
+.row{display:flex;gap:10px}.row>*{flex:1}
+.small-btn{background:#222;color:#fff;border:none;border-radius:6px;padding:9px 12px;font-size:12px;cursor:pointer;width:100%;margin-top:6px}
+.small-btn.alt{background:#fff;color:#222;border:1px solid #222}
+.note{font-size:11px;color:#666;line-height:1.45;margin-top:8px}
+.note code{background:#e6e6e6;padding:0 3px;border-radius:3px}
+dialog{border:none;border-radius:12px;padding:22px;max-width:520px;width:92vw}
+dialog::backdrop{background:rgba(0,0,0,.5)}
+dialog h3{margin-bottom:12px}
+@media(max-width:1100px){main{grid-template-columns:1fr}.views svg{height:60vh}header{flex-wrap:wrap}}
+</style>
+</head>
+<body>
+<header>
+  <a class="btn-wa" href="https://wa.me/" target="_blank" rel="noopener"><div>Atendimento online<small>WhatsApp</small></div><div class="ic">✆</div></a>
+  <nav class="tabs" id="tabs"></nav>
+  <button class="btn-orc" id="btnOrc">Orçamento &nbsp;→</button>
+</header>
+
+<main>
+  <!-- LEFT -->
+  <section class="panel">
+    <div class="ph"><div class="circ" id="phIcon"></div><span class="bars">////</span><span id="phTitle">Modelos / Estampas</span></div>
+    <div class="pc">
+      <div class="pane on" data-pane="modelos">
+        <div class="seg" id="tipoSeg" style="margin-top:0"><button class="on" data-tipo="raglan">Raglan</button><button data-tipo="polo">Gola Polo</button><button data-tipo="redonda">Gola Redonda</button></div>
+        <input type="checkbox" id="syncModel" hidden>
+        <div class="grid" id="grid"></div>
+        <button class="small-btn alt" id="btnAddModel">+ Adicionar modelo (SVG/PNG do gabarito)</button>
+        <button class="small-btn alt" id="btnGabarito">⬇ Baixar gabarito para o Corel</button>
+      </div>
+      <div class="pane" data-pane="acab">
+        <div class="field">Gola
+          <select id="gola"><option value="v">Gola V (raglan)</option><option value="o">Gola redonda</option></select></div>
+        <label class="chk" style="color:#333"><input type="checkbox" id="usePunho" checked> Tiras nas mangas</label>
+        <p class="note">Frente montada com as peças do seu Corel (corpo, mangas, gola e tiras). As costas ainda usam um molde provisório até você mandar as peças de trás.</p>
+      </div>
+      <div class="pane" data-pane="nome">
+        <div class="field">Nome (costas)<input type="text" id="nome" maxlength="14" placeholder="NOME"></div>
+        <div class="row">
+          <div class="field">Número<input type="text" id="numero" maxlength="2" value="10"></div>
+          <div class="field">Cor<input type="color" id="corNum" value="#111111"></div>
+          <div class="field">Contorno<input type="color" id="corCont" value="#ffffff"></div>
+        </div>
+        <label class="chk" style="color:#333"><input type="checkbox" id="numFrente"> Número na frente</label>
+        <label class="chk" style="color:#333"><input type="checkbox" id="numCalcao" checked> Número no calção</label>
+      </div>
+      <div class="pane" data-pane="escudo">
+        <div class="field">Escudo (peito)<input type="file" id="fEscudo" accept="image/*"></div>
+        <div class="field">Patrocínio frente<input type="file" id="fPatro" accept="image/*"></div>
+        <div class="field">Logo costas em cima (acima do nome)<input type="file" id="fNuca" accept="image/*"></div>
+        <div class="field">Patrocínio costas (abaixo do número)<input type="file" id="fPatroC" accept="image/*"></div>
+        <div class="field">Logo manga esquerda<input type="file" id="fMangaE" accept="image/*"></div>
+        <div class="field">Logo manga direita<input type="file" id="fMangaD" accept="image/*"></div>
+        <button class="small-btn alt" id="btnLimpar">Remover imagens</button>
+      </div>
+      <div class="pane" data-pane="upload">
+        <div class="field">Arte inteira da frente (PNG/SVG no gabarito)<input type="file" id="fArtF" accept="image/*,.svg"></div>
+        <div class="field">Arte inteira das costas<input type="file" id="fArtC" accept="image/*,.svg"></div>
+        <p class="note">Use para testar uma arte antes de cadastrar como modelo. Ela precisa ter o mesmo tamanho do gabarito.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- CENTER -->
+  <section class="stage">
+    <div class="tags"><b id="tagCam">MODELO CAMISA: 600</b><b id="tagCal" hidden></b></div>
+    <div class="views">
+      <div><svg id="vFront" viewBox="0 0 600 1402"></svg><div class="vlabel">FRENTE</div></div>
+      <div><svg id="vBack" viewBox="0 0 600 1402"></svg><div class="vlabel">COSTAS</div></div>
+    </div>
+  </section>
+
+  <!-- RIGHT -->
+  <section class="panel">
+    <div class="ph"><div class="circ">🎨</div><span class="bars">////</span>Cores</div>
+    <div class="toggle"><label><input type="checkbox" id="syncCores"> Sincronizar Cores</label></div>
+    <div class="sec"><h4>Cores Camisa</h4><div class="sw">
+      <label><input type="color" id="cb" value="#ffffff">Cor Base</label>
+      <label><input type="color" id="c1" value="#ff8a00">1</label>
+      <label><input type="color" id="c2" value="#ffb347">2</label>
+      <label id="lblC3" style="display:none"><input type="color" id="c3" value="#2c86ac">3</label></div></div>
+    <div class="sec"><h4>Cores Mangas, Gola e Tiras</h4><div class="sw">
+      <label><input type="color" id="corManga" value="#1d1d1f">Mangas</label>
+      <label><input type="color" id="corGola" value="#1d1d1f">Gola</label>
+      <label><input type="color" id="corPunho" value="#1d1d1f">Tiras</label>
+      <label id="lblRecorte" style="display:none"><input type="color" id="corRecorte" value="#1d8fd6">Recortes</label>
+      <label id="lblTri" style="display:none"><input type="color" id="corTri" value="#1d1d1f">Triângulo</label></div>
+      <label class="chk" style="margin:10px 0 0;color:#333"><input type="checkbox" id="mangaArte"> Mangas com a estampa do corpo</label>
+      <select id="mangaModo" hidden><option value="cor">cor</option><option value="arte">arte</option></select></div>
+    <div class="sec"><h4>Cores Calção</h4><div class="sw">
+      <label><input type="color" id="sb" value="#111111">Cor</label>
+      <input type="color" id="s1" value="#ff8a00" hidden><input type="color" id="s2" value="#ffb347" hidden></div></div>
+    <div class="sec"><h4>Cores Meião</h4><div class="sw">
+      <label><input type="color" id="mb" value="#ff8a00">Cor Base</label>
+      <label><input type="color" id="m1" value="#111111">Punho</label></div></div>
+    <div class="sec">
+      <button class="small-btn" id="btnPNG">⬇ Baixar imagem do uniforme (PNG)</button>
+      <button class="small-btn alt" id="btnPecas">⬇ Exportar peças separadas</button>
+    </div>
+  </section>
+</main>
+
+<dialog id="dlgAdd">
+  <h3>Adicionar modelo</h3>
+  <div class="field">Código do modelo<input type="text" id="addCod" placeholder="601"></div>
+  <div class="field">Peça<select id="addPart"><option value="camisa">Camisa</option></select></div>
+  <div class="field">Frente (SVG ou PNG, tamanho do gabarito)<input type="file" id="addF" accept=".svg,image/*"></div>
+  <div class="field">Costas<input type="file" id="addC" accept=".svg,image/*"></div>
+  <p class="note">Em SVG, pinte com <code>#FF0000</code> = Cor 1, <code>#00FF00</code> = Cor 2 e <code>#0000FF</code> = Cor Base. O simulador troca pelas cores escolhidas. PNG entra com as cores fixas. O que ficar fora da camisa é cortado sozinho.</p>
+  <div class="row" style="margin-top:12px"><button class="small-btn alt" id="addCancel">Cancelar</button><button class="small-btn" id="addOk">Adicionar</button></div>
+</dialog>
+
+<dialog id="dlgOrc">
+  <h3>Pedir orçamento</h3>
+  <div class="field">Seu nome<input type="text" id="oNome"></div>
+  <div class="field">Quantidade de uniformes<input type="number" id="oQtd" value="15" min="1"></div>
+  <p class="note" id="oResumo"></p>
+  <div class="row" style="margin-top:12px"><button class="small-btn alt" id="oCancel">Fechar</button><a class="small-btn" id="oOk" target="_blank" rel="noopener" style="text-align:center;text-decoration:none">Enviar pelo WhatsApp</a></div>
+</dialog>
+
+<script>
+const ASSETS = __ASSETS__;
+const PIECES_ALL = __PIECES__;
+let PIECES = PIECES_ALL.front;
+const BERMUDA = __BERMUDA__;
+const POLO = __POLO__;
+const REDONDA = __REDONDA__;
+const BERMUDA_B = __BERMUDA_B__;
+const MEIAO_ALL = __MEIAO__;
+const CINTA = __CINTA__;
+const THIGH = __THIGH__;
+const pEl = (k, extra = "") => `<path transform="${PIECES[k].t}" d="${PIECES[k].d}" ${extra}/>`;
+const pElV = (v, k, extra = "") => `<path transform="${PIECES_ALL[v][k].t}" d="${PIECES_ALL[v][k].d}" ${extra}/>`;
+
+/* ===== Geometria do avatar (coordenadas do gabarito 600 x 1402) ===== */
+const FX = 900, BX = 100; // deslocamentos originais
+const tr = (d, dx) => d.replace(/(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/g, (_, x, y) => (x - dx) + ',' + y);
+const GEO = {
+  front: {
+    shirtEl: () => pElV('front', 'corpo'),
+    neckO: 'M210,270 Q276,330 342,270',
+    shortsEl: () => `<path transform="${BERMUDA.t}" d="${BERMUDA.d}"/>`,
+    socks: [tr('M1040,988 Q1088,1010 1134,998 L1120,1110 L1104,1280 L1034,1284 L1030,1110 Z', FX), tr('M1246,1000 Q1290,1012 1334,994 L1340,1110 L1344,1276 L1278,1272 L1262,1110 Z', FX)],
+    sockBand: [tr('M1036,1040 L1128,1046', FX), tr('M1254,1046 L1338,1040', FX)],
+    box: {x: 80, y: 232, w: 412, h: 486}, shortsBox: {x: 113, y: 699, w: 338.8, h: 223.1}
+  },
+  back: {
+    shirt: tr('M326,208 Q379,216 432,208 L490,236 Q548,272 584,322 Q598,382 592,440 L512,460 L508,470 Q504,620 510,738 Q380,752 248,738 Q254,620 250,470 L244,460 L160,440 Q154,382 170,322 Q206,272 268,236 Z', BX),
+    sleeveHemL: tr('M160,436 L244,456', BX), sleeveHemR: tr('M512,456 L592,436', BX),
+    neckV: tr('M326,212 Q379,226 432,212', BX), neckO: tr('M326,212 Q379,226 432,212', BX),
+    shorts: tr('M250,712 L510,712 L530,898 Q474,910 418,908 L382,868 L340,908 Q284,906 226,898 Z', BX),
+    socks: [tr('M226,980 Q270,1000 314,994 L302,1100 L274,1286 L204,1286 L214,1100 Z', BX), tr('M438,996 Q484,1000 528,980 L540,1100 L546,1284 L478,1286 L454,1100 Z', BX)],
+    sockBand: [tr('M220,1030 L310,1036', BX), tr('M448,1036 L536,1030', BX)],
+    shirtEl: () => pElV('back', 'corpo'),
+    shortsEl: () => `<path transform="${BERMUDA_B.t}" d="${BERMUDA_B.d}"/>`,
+    box: {x: 58, y: 216, w: 432.85, h: 516.73}, shortsBox: {x: BERMUDA_B.box[0], y: BERMUDA_B.box[1], w: BERMUDA_B.box[2], h: BERMUDA_B.box[3]}
+  }
+};
+
+const LEGS = {front: {hem: [[135, 248], [322, 435]], sock: [[139, 232], [336, 431]]}, back: {hem: [[131, 239], [317, 426]], sock: [[131, 223], [333, 425]]}};
+/* ===== Sombreado das mangas: recorte da foto da camiseta para cada manga ===== */
+const SHADE_SIZE = {front: [700, 817], back: [700, 839]};
+const SLEEVE_CROP = {front: {mangaE: [0, 12, 215, 373], mangaD: [485, 5, 215, 357]}, back: {mangaE: [0, 5, 255, 391], mangaD: [445, 5, 255, 393]}};
+const SLEEVE_BOX = {front: {}, back: {}};
+(() => {
+  const ns = 'http://www.w3.org/2000/svg', svg = document.createElementNS(ns, 'svg');
+  svg.setAttribute('style', 'position:absolute;width:0;height:0;visibility:hidden'); document.body.appendChild(svg);
+  for (const v of ['front', 'back']) for (const k of ['mangaE', 'mangaD']) {
+    const g = document.createElementNS(ns, 'g'); g.innerHTML = pElV(v, k); svg.appendChild(g);
+    const r = g.getBBox(); SLEEVE_BOX[v][k] = {x: r.x, y: r.y, width: r.width, height: r.height};
+  }
+  svg.remove();
+})();
+
+/* ===== Modelos de exemplo (desenhados no gabarito, cores-chave) ===== */
+const R = '#FF0000', G = '#00FF00', B = '#0000FF';
+function wrap(inner) { return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 150 600 760" preserveAspectRatio="none" width="600" height="760"><rect y="0" width="600" height="1402" fill="${B}"/>${inner}</svg>`; }
+// Quadro da arte: frente = quadro da peca PARTE_CAMISETA_FRENTE (216,458 x 251,018 mm)
+const AF = {front: {x: 80, y: 238, w: 1255.24 * 0.328332, h: 1455.65 * 0.328332}, back: {x: 58, y: 216, w: 432.85, h: 516.73}};
+const artWide = (href, view) => [-1, 0, 1].map(i => `<g transform="translate(${i * AF[view].w},0)">${artImg(href, view)}</g>`).join('');
+function artEl(view, m, cb, c1, c2) {
+  const up = view === 'front' ? S.artF : S.artC;
+  if (up) return artImg(up, view);
+  if (!m) return '';
+  if (m.masks) { const f = AF[view], cols = {'1': c1, '2': c2, '3': val('c3')};
+    return Object.entries(m.masks[view] || {}).map(([k, id]) => `<rect x="${f.x}" y="${f.y}" width="${f.w}" height="${f.h}" fill="${cols[k]}" mask="url(#${id})"/>`).join(''); }
+  const h = artHref(m, view, cb, c1, c2); return h ? artImg(h, view) : '';
+}
+const artImg = (href, view) => `<image href="${href}" x="${AF[view].x}" y="${AF[view].y}" width="${AF[view].w}" height="${AF[view].h}" preserveAspectRatio="none"/>`;
+function shards(seed, n, col) {
+  let s = seed, rnd = () => (s = (s * 9301 + 49297) % 233280) / 233280, out = '';
+  for (let i = 0; i < n; i++) { const x = 60 + rnd() * 480, y = 180 + rnd() * 760, r = 18 + rnd() * 40;
+    out += `<polygon fill="${i % 3 ? col : G}" points="${x},${y - r} ${x + r * .8},${y + r * .3} ${x - r * .5},${y + r * .9}"/>`; }
+  return out;
+}
+const DEMO = [
+  {cod: '600', draw: v => wrap(`${[0,1,2,3,4].map(i => `<rect x="${90 + i * 96}" y="0" width="44" height="1402" fill="${R}"/>`).join('')}${shards(v === 'front' ? 7 : 11, 70, R)}`)},
+  {cod: '599', draw: v => wrap(`<rect x="0" y="0" width="300" height="1402" fill="${R}"/><rect x="290" width="20" height="1402" fill="${G}"/>`)},
+  {cod: '598', draw: v => wrap(v === 'front' ? `<polygon points="-95,0 97,0 560,900 560,1040 440,1040 -95,0" fill="${R}"/><polygon points="97,0 137,0 560,820 560,900" fill="${G}"/>` : `<rect y="0" width="600" height="1402" fill="${B}"/>`)},
+  {cod: '597', draw: v => wrap([0,1,2,3,4,5,6,7,8,9].map(i => `<rect x="0" y="${170 + i * 80}" width="600" height="40" fill="${i % 2 ? G : R}"/>`).join(''))},
+  {cod: '596', draw: v => wrap(`<path d="M0,240 L300,520 L600,240 L600,340 L300,620 L0,340 Z" fill="${R}"/><path d="M0,360 L300,640 L600,360 L600,400 L300,680 L0,400 Z" fill="${G}"/>`)},
+  {cod: '595', draw: v => wrap(`<defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${R}"/><stop offset="1" stop-color="${B}"/></linearGradient></defs><rect width="600" height="1402" fill="url(#g)"/>${shards(v === 'front' ? 3 : 5, 40, G)}`)},
+  {cod: '594', draw: v => wrap([...Array(14)].map((_, i) => `<rect x="${i * 46}" y="0" width="23" height="1402" fill="${R}" opacity=".55"/>`).join(''))},
+  {cod: '593', draw: v => wrap(`${[...Array(12)].map((_, r) => [...Array(8)].map((_, c) => (r + c) % 2 ? `<rect x="${c * 80}" y="${150 + r * 80}" width="80" height="80" fill="${R}"/>` : '').join('')).join('')}`)},
+];
+
+/* ===== Estado ===== */
+const S = {
+  part: 'camisa', modelCam: '600', modelCal: '600', tipo: 'raglan',
+  models: {camisa: {}, calcao: {}},  // cod -> {front: svgText|dataURL, back, isSvg}
+  escudo: null, patro: null, patroC: null, artF: null, artC: null
+};
+DEMO.forEach(m => { for (const p of ['camisa', 'calcao']) S.models[p][m.cod] = {front: m.draw('front'), back: m.draw('back'), isSvg: true}; });
+/* Modelos feitos no Corel (montagem): estampa do corpo + cores padrão do modelo */
+const MODELOS = __MODELOS__;
+const blobURL = u => fetch(u).then(r => r.blob()).then(b => new Promise(res => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.readAsDataURL(b); }));
+const MASKDEFS = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+MASKDEFS.setAttribute('style', 'position:absolute;width:0;height:0;overflow:hidden'); MASKDEFS.setAttribute('aria-hidden', 'true');
+document.body.appendChild(MASKDEFS);
+const loadModelos = Promise.all(MODELOS.map(async m => {
+  try {
+    const entry = {isSvg: true, cores: m.cores, ncores: m.ncores, masks: {front: {}, back: {}}};
+    let defs = '';
+    for (const v of ['front', 'back']) for (const [k, u] of Object.entries((m.masks || {})[v] || {})) {
+      if (k === '0') continue;
+      const href = await blobURL(u), f = AF[v];
+      entry.masks[v][k] = `mk-${m.cod}-${v}-${k}`;
+      defs += `<mask id="mk-${m.cod}-${v}-${k}" maskUnits="userSpaceOnUse" x="${f.x}" y="${f.y}" width="${f.w}" height="${f.h}"><image href="${href}" x="${f.x}" y="${f.y}" width="${f.w}" height="${f.h}" preserveAspectRatio="none"/></mask>`;
+    }
+    MASKDEFS.insertAdjacentHTML('beforeend', defs);
+    S.models.camisa[m.cod] = entry;
+  } catch (e) { console.warn('modelo', m.cod, e); }
+}));
+
+const $ = id => document.getElementById(id);
+const val = id => $(id).value;
+const toB64 = s => btoa(unescape(encodeURIComponent(s)));
+
+function recolor(svg, base, c1, c2) {
+  const map = {'#ff00ff': val('c3'), '#ff0000': c1, '#00ff00': c2, '#0000ff': base, 'rgb(255,0,0)': c1, 'rgb(0,255,0)': c2, 'rgb(0,0,255)': base, '#f00': c1, '#0f0': c2, '#00f': base};
+  return svg.replace(/#[0-9a-fA-F]{6}\b|#[0-9a-fA-F]{3}\b|rgb\(\s*\d+\s*,\s*\d+\s*,\s*\d+\s*\)/g, m => map[m.toLowerCase().replace(/\s/g, '')] || m);
+}
+function artHref(m, view, base, c1, c2) {
+  if (!m) return null;
+  const a = m[view]; if (!a) return null;
+  return m.isSvg ? 'data:image/svg+xml;base64,' + toB64(recolor(a, base, c1, c2)) : a;
+}
+const esc = s => s.replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
+
+/* ===== Logos nas mangas (vista da frente) ===== */
+function sleeveLogos(view, boxes, clipFn) {
+  if (view !== 'front') return '';
+  let h = '';
+  for (const [k, img] of [['mangaE', S.logoE], ['mangaD', S.logoD]]) {
+    if (!img || !boxes[k]) continue;
+    const s = 40, cx = k === 'mangaE' ? 112 : 458, cy = 388;
+    h += `<clipPath id="cl${k}-${view}">${clipFn(k)}</clipPath><image href="${img}" x="${cx - s / 2}" y="${cy - s / 2}" width="${s}" height="${s}" preserveAspectRatio="xMidYMid meet" clip-path="url(#cl${k}-${view})"/>`;
+  }
+  return h;
+}
+
+/* ===== Gola Polo ===== */
+function poloShirt(view, o) {
+  const {bx, id, cb, art, artSvg, num, nome, cn} = o;
+  const DATA = S.tipo === 'redonda' ? REDONDA : POLO;
+  const Pp = DATA[view].p, SH = Object.fromEntries(DATA[view].sh.map(s => [s[0], s]));
+  const pe = (k, extra = '') => `<path transform="${Pp[k].t}" d="${Pp[k].d}" ${extra}/>`;
+  const shade = (k, g = 0) => SH[k] ? `<image href="${ASSETS[SH[k][1]]}" x="${SH[k][2][0] - g}" y="${SH[k][2][1] - g}" width="${SH[k][2][2] + 2 * g}" height="${SH[k][2][3] + 2 * g}" preserveAspectRatio="none" style="mix-blend-mode:multiply"/>` : '';
+  const scOf = k => { const m = [...Pp[k].t.matchAll(/scale\(([-\d.]+)/g)]; return m.reduce((a, x) => a * parseFloat(x[1]), 1); };
+  const layer = (k, inner, withShade = true, grow = 0) => Pp[k] ? `<mask id="pm${k}-${id}" maskUnits="userSpaceOnUse" x="0" y="0" width="600" height="1402">${pe(k, `fill="#fff"${grow ? ` stroke="#fff" stroke-width="${(grow * 2 / scOf(k)).toFixed(2)}" stroke-linejoin="round"` : ''}`)}</mask><g mask="url(#pm${k}-${id})">${inner}${withShade ? shade(k, grow) : ''}</g>` : '';
+  // sobra do corpo na borda de fora da manga: pinta com a manga
+  const overhang = (k, inner) => {
+    if (!Pp[k] || !SH[k]) return '';
+    const dir = k.endsWith('E') ? -1 : 1;
+    // só para fora (horizontal): pinta com a manga o que o corpo passa da borda de fora da manga
+    const copies = [2, 4, 6, 8, 10, 13, 16, 20, 25].map(d => `<g transform="translate(${dir * d},0)">${pe(k, 'fill="#fff"')}</g>`).join('');
+    return `<mask id="ohs${k}-${id}" maskUnits="userSpaceOnUse" x="0" y="0" width="600" height="1402">${copies}</mask>
+      <g mask="url(#pmcorpo-${id})"><g mask="url(#ohs${k}-${id})">${inner}${shade(k)}</g></g>`;
+  };
+
+
+  const R = (c) => `<rect x="0" y="0" width="600" height="1402" fill="${c}"/>`;
+  let h = '';
+  // corpo (+ recortes laterais e textos), com o sombreado do corpo por cima
+  let body = R(cb) + artSvg;
+  if (view === 'front') {
+    body += ['efeitoE', 'efeitoD'].map(k => Pp[k] ? pe(k, `fill="${val('corRecorte')}"`) : '').join('');
+    if ($('numFrente').checked && num) body += `<text x="216" y="389" font-family="Impact,'Arial Black',sans-serif" font-size="58" fill="${cn}" stroke="${val('corCont')}" stroke-width="4.1" stroke-linejoin="round" paint-order="stroke" text-anchor="middle">${num}</text>`;
+    if (S.escudo) body += `<image href="${S.escudo}" x="318" y="340" width="56" height="56" preserveAspectRatio="xMidYMid meet"/>`;
+    if (S.patro) body += `<image href="${S.patro}" x="${bx.x + bx.w * .5 - 95}" y="${bx.y + 250}" width="190" height="80" preserveAspectRatio="xMidYMid meet"/>`;
+  } else {
+    if (nome) body += `<text x="${bx.x + bx.w * .5}" y="${bx.y + 125}" font-family="Impact,'Arial Black',sans-serif" font-size="50" letter-spacing="3" fill="${cn}" stroke="${val('corCont')}" stroke-width="3.5" stroke-linejoin="round" paint-order="stroke" text-anchor="middle">${nome}</text>`;
+    if (num) body += `<text x="${bx.x + bx.w * .5}" y="${bx.y + 330}" font-family="Impact,'Arial Black',sans-serif" font-size="210" fill="${cn}" stroke="${val('corCont')}" stroke-width="14.7" stroke-linejoin="round" paint-order="stroke" text-anchor="middle">${num}</text>`;
+    if (S.nuca) body += `<image href="${S.nuca}" x="${bx.x + bx.w * .5 - 35}" y="${bx.y + 28}" width="70" height="40" preserveAspectRatio="xMidYMid meet"/>`;
+    if (S.patroC) body += `<image href="${S.patroC}" x="${bx.x + bx.w * .5 - 90}" y="${bx.y + 370}" width="180" height="70" preserveAspectRatio="xMidYMid meet"/>`;
+  }
+  h += layer('corpo', body);
+  // Gola Polo: a pele do avatar fica só de fundo (última camada), sem pescoço por cima da camisa
+  // triângulo e gola
+  if (view === 'front') h += layer('tri', R(val('corTri')));
+  h += layer('gola', R(val('corGola')));
+  // mangas por cima de tudo
+  const fillM = val('mangaModo') === 'cor' ? R(val('corManga')) : R(cb) + artSvg;
+  h += overhang('mangaE', fillM) + overhang('mangaD', fillM) + layer('mangaE', fillM) + layer('mangaD', fillM);
+  // tiras das mangas
+  if ($('usePunho').checked) {
+    if (S.tipo === 'redonda') for (const k of ['tiraE', 'tiraD']) if (Pp[k]) h += `<g transform="translate(0,1.6)">${pe(k, `fill="${val('corPunho')}"`)}${pe(k, `fill="#000" fill-opacity=".3"`)}</g>`;
+    if (S.tipo === 'polo') for (const k of ['tiraE', 'tiraD']) if (Pp[k]) h += `<g transform="translate(0,3)">${pe(k, `fill="${val('corPunho')}" stroke="${val('corPunho')}" stroke-width="${(3 / scOf(k)).toFixed(2)}" stroke-linejoin="round"`)}${pe(k, `fill="#000" fill-opacity=".25" stroke="#000" stroke-opacity=".25" stroke-width="${(3 / scOf(k)).toFixed(2)}" stroke-linejoin="round"`)}</g>`;
+    { const gw = S.tipo === 'polo' ? 1.6 : 1.1; const sh2 = true; h += layer('tiraE', R(val('corPunho')), sh2, gw) + layer('tiraD', R(val('corPunho')), sh2, gw); }
+  }
+  h += sleeveLogos(view, Object.fromEntries(['mangaE', 'mangaD'].filter(k => SH[k]).map(k => [k, {x: SH[k][2][0], y: SH[k][2][1], width: SH[k][2][2], height: SH[k][2][3]}])), k => pe(k));
+  return h;
+}
+
+/* ===== Render ===== */
+function renderView(view) {
+  PIECES = PIECES_ALL[view];
+  const g = GEO[view], cb = val('cb'), c1 = val('c1'), c2 = val('c2'), sb = val('sb'), s1 = val('s1'), s2 = val('s2');
+  const mCam = S.models.camisa[S.modelCam], mCal = S.models.calcao[S.modelCal];
+  const artSvg = artEl(view, mCam, cb, c1, c2), art = artSvg;
+  const artS = artHref(mCal, view, sb, s1, s2);
+  const bx = g.box, sbx = g.shortsBox, id = view;
+  const num = esc(val('numero')), nome = esc(val('nome').toUpperCase()), cn = val('corNum');
+  let h = `<defs>
+    <clipPath id="cs-${id}">${g.shirtEl()}${view === 'front' ? `<path transform="${PIECES_ALL.front.gola.t}" d="M-0,4.38 L61.16,2.53 c-4.92,8.82 -15.61,21.25 -30.11,28.15 c-13.51,-6.53 -25.36,-17.32 -31.06,-26.29 Z"/><path transform="${PIECES_ALL.front.gola.t}" d="M-9,2 L3,2 L9,15 L-3,18 Z"/><path transform="${PIECES_ALL.front.gola.t} translate(0,3)" d="M-0,4.38 L61.16,2.53 c-4.92,8.82 -15.61,21.25 -30.11,28.15 c-13.51,-6.53 -25.36,-17.32 -31.06,-26.29 Z"/>` : ''}</clipPath>
+    <clipPath id="cp-${id}">${g.shortsEl()}</clipPath>
+    <clipPath id="cm-${id}">${MEIAO_ALL[view].below.map(d => `<path d="${d}"/>`).join('')}</clipPath><mask id="mk-${id}" maskUnits="userSpaceOnUse" x="0" y="0" width="600" height="1402"><path transform="${MEIAO_ALL[view].t}" d="${MEIAO_ALL[view].d}" fill="#fff"/>${MEIAO_ALL[view].fill.map(d => `<path d="${d}" fill="#fff"/>`).join('')}</mask>
+    <linearGradient id="shS-${id}" x1="0" x2="1"><stop offset="0" stop-color="#000" stop-opacity=".35"/><stop offset=".25" stop-color="#000" stop-opacity="0"/><stop offset=".75" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".35"/></linearGradient>
+    <linearGradient id="shV-${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity=".05"/><stop offset="1" stop-color="#000" stop-opacity=".3"/></linearGradient>
+  </defs>`;
+  // Avatar embaixo de todas as peças
+  h += `<image href="${ASSETS['skin_' + view]}" x="0" y="0" width="600" height="1402"/>`;
+  // Meião
+  h += `<g clip-path="url(#cm-${id})"><g mask="url(#mk-${id})"><rect x="0" y="900" width="600" height="400" fill="${val('mb')}"/>
+    ${MEIAO_ALL[view].cuff.map(d => `<path d="${d}" fill="${val('m1')}"/>`).join('')}
+    <image href="${view === 'back' ? ASSETS.shade_meiao_back : ASSETS.shade_meiao}" x="${MEIAO_ALL[view].box[0]}" y="${MEIAO_ALL[view].box[1]}" width="${MEIAO_ALL[view].box[2]}" height="${MEIAO_ALL[view].box[3]}" preserveAspectRatio="none" style="mix-blend-mode:multiply"/></g></g>`;
+  // resto branco da bermuda original entre a barra e a coxa: pinta na cor da bermuda com sombreado (fica por baixo da bermuda)
+  h += `<mask id="mth-${id}" maskUnits="userSpaceOnUse" x="0" y="0" width="600" height="1402">${THIGH[view].map(d => `<path d="${d}" fill="#fff"/>`).join('')}</mask><mask id="mth2-${id}" maskUnits="userSpaceOnUse" x="0" y="0" width="600" height="1402"><g ${S.tipo !== 'raglan' && view === 'front' ? `transform="translate(${sbx.x + sbx.w / 2 + 4},0) scale(0.95,1) translate(${-(sbx.x + sbx.w / 2)},0)"` : ''}>${[0, 3, 6, 9, 12].map(d => `<g transform="translate(0,${d})">${g.shortsEl().replace('/>', ' fill="#fff"/>')}</g>`).join('')}</g></mask><g mask="url(#mth2-${id})"><g mask="url(#mth-${id})"><rect x="0" y="800" width="600" height="200" fill="${sb}"/><image href="${view === 'back' ? ASSETS.shade_bermuda_back : ASSETS.shade_bermuda_front}" x="${sbx.x}" y="${sbx.y + 6}" width="${sbx.w}" height="${sbx.h}" preserveAspectRatio="none" style="mix-blend-mode:multiply"/></g></g>`;
+  const poloShorts = S.tipo !== 'raglan' && view === 'front' ? `transform="translate(${sbx.x + sbx.w / 2 + 4},0) scale(0.95,1) translate(${-(sbx.x + sbx.w / 2)},0)"` : '';
+  h += `<g ${poloShorts}>`;
+  // Cobre os restos brancos da barra original (abaixo da bermuda e no topo do meião) com a cor da peça
+  const scOf = s => parseFloat(s.match(/scale\(([-\d.]+)/)[1]);
+  const dk = (hex, f) => '#' + [1, 3, 5].map(i => Math.round(parseInt(hex.substr(i, 2), 16) * f).toString(16).padStart(2, '0')).join('');
+  const shEl = g.shortsEl(), shSc = scOf(shEl);
+  // Gola Polo: a barra da camisa é mais curta, então a bermuda sobe por baixo dela para não abrir vão
+  if (S.tipo !== 'raglan') h += `<mask id="mpu-${id}" maskUnits="userSpaceOnUse" x="0" y="0" width="600" height="1402"><g transform="translate(0,-16)">${g.shortsEl().replace('/>', ' fill="#fff"/>')}</g></mask><clipPath id="cpu-${id}"><rect x="${S.tipo === 'redonda' ? sbx.x + 30 : 0}" y="0" width="${S.tipo === 'redonda' ? sbx.w - 60 : 600}" height="${sbx.y + 12}"/><rect x="${sbx.x + 30}" y="0" width="${sbx.w - 60}" height="${sbx.y + sbx.h * .5}"/></clipPath><g clip-path="url(#cpu-${id})"><g mask="url(#mpu-${id})"><rect x="0" y="600" width="600" height="400" fill="${sb}"/><image href="${view === 'back' ? ASSETS.shade_bermuda_back : ASSETS.shade_bermuda_front}" x="${sbx.x}" y="${sbx.y - 16}" width="${sbx.w}" height="${sbx.h}" preserveAspectRatio="none" style="mix-blend-mode:multiply"/></g></g>`;
+  // Calção
+  h += `<g clip-path="url(#cp-${id})"><rect x="${sbx.x - 10}" y="${sbx.y - 10}" width="${sbx.w + 20}" height="${sbx.h + 30}" fill="${sb}"/>
+    ${true ? `<image href="${view === 'back' ? ASSETS.shade_bermuda_back : ASSETS.shade_bermuda_front}" x="${sbx.x}" y="${sbx.y}" width="${sbx.w}" height="${sbx.h}" preserveAspectRatio="none" style="mix-blend-mode:multiply"/>` : `<rect x="${sbx.x}" y="${sbx.y}" width="${sbx.w}" height="${sbx.h + 10}" fill="url(#shS-${id})"/>
+    <rect x="${sbx.x}" y="${sbx.y}" width="${sbx.w}" height="${sbx.h + 10}" fill="url(#shV-${id})" opacity=".6"/>`}
+    ${$('numCalcao').checked && num ? (view === 'front' ? `<text x="${sbx.x + sbx.w * .84}" y="${sbx.y + 172}" transform="rotate(-9 ${sbx.x + sbx.w * .84} ${sbx.y + 160})" font-family="Impact,'Arial Black',sans-serif" font-size="48" fill="${cn}" stroke="${val('corCont')}" stroke-width="3.4" stroke-linejoin="round" paint-order="stroke" text-anchor="middle">${num}</text>` : '') : ''}
+  </g>`;
+  h += `</g>`;
+  if (S.tipo !== 'raglan') { h += poloShirt(view, {g, bx, id, cb, art, artSvg, num, nome, cn}); $(view === 'front' ? 'vFront' : 'vBack').innerHTML = h; return; }
+  // Camisa
+  h += `<g clip-path="url(#cs-${id})">
+    <rect x="${bx.x - 10}" y="${bx.y - 10}" width="${bx.w + 20}" height="${bx.h + 20}" fill="${cb}"/>
+    ${artSvg}`;
+  if (view === 'front') {
+    if ($('numFrente').checked && num) h += `<text x="216" y="389" font-family="Impact,'Arial Black',sans-serif" font-size="58" fill="${cn}" stroke="${val('corCont')}" stroke-width="4.1" stroke-linejoin="round" paint-order="stroke" text-anchor="middle">${num}</text>`;
+    if (S.escudo) h += `<image href="${S.escudo}" x="318" y="340" width="56" height="56" preserveAspectRatio="xMidYMid meet"/>`;
+    if (S.patro) h += `<image href="${S.patro}" x="${bx.x + bx.w * .5 - 95}" y="${bx.y + 250}" width="190" height="80" preserveAspectRatio="xMidYMid meet"/>`;
+  } else {
+    if (nome) h += `<text x="${bx.x + bx.w * .5}" y="${bx.y + 125}" font-family="Impact,'Arial Black',sans-serif" font-size="50" letter-spacing="3" fill="${cn}" stroke="${val('corCont')}" stroke-width="3.5" stroke-linejoin="round" paint-order="stroke" text-anchor="middle">${nome}</text>`;
+    if (num) h += `<text x="${bx.x + bx.w * .5}" y="${bx.y + 330}" font-family="Impact,'Arial Black',sans-serif" font-size="210" fill="${cn}" stroke="${val('corCont')}" stroke-width="14.7" stroke-linejoin="round" paint-order="stroke" text-anchor="middle">${num}</text>`;
+    if (S.nuca) h += `<image href="${S.nuca}" x="${bx.x + bx.w * .5 - 35}" y="${bx.y + 28}" width="70" height="40" preserveAspectRatio="xMidYMid meet"/>`;
+    if (S.patroC) h += `<image href="${S.patroC}" x="${bx.x + bx.w * .5 - 90}" y="${bx.y + 370}" width="180" height="70" preserveAspectRatio="xMidYMid meet"/>`;
+  }
+  // punhos e gola
+  // sombreado do tecido (foto da camisa branca, multiplicar)
+  h += `<image href="${ASSETS['shade_' + view]}" x="${bx.x}" y="${bx.y}" width="${bx.w}" height="${bx.h}" preserveAspectRatio="none" style="mix-blend-mode:multiply" opacity=".9"/>
+    <rect x="${bx.x}" y="${bx.y}" width="${bx.w}" height="${bx.h}" fill="url(#shS-${id})" opacity=".55"/>
+  </g>`;
+  // tira da barra de baixo (cinta), com a cor das tiras, por cima do corpo
+  if ($('usePunho').checked && CINTA[view]) h += `<mask id="mc-${id}" maskUnits="userSpaceOnUse" x="0" y="0" width="600" height="1402"><path transform="${CINTA[view].t}" d="${CINTA[view].d}" fill="#fff"/></mask><g mask="url(#mc-${id})"><rect x="0" y="600" width="600" height="200" fill="${val('corPunho')}"/></g>`;
+  // Pescoço por cima do corpo da camisa
+  const neckH = view === 'front' ? 335 : 300;
+  h += `<clipPath id="ck-${id}"><rect x="0" y="0" width="600" height="${neckH}"/></clipPath>${view === 'front' ? `<clipPath id="cn-${id}"><path transform="${PIECES.gola.t}" d="M-60,-200 L120,-200 L120,2.53 L61.16,2.53 c-4.92,8.82 -15.61,21.25 -30.11,28.15 c-13.51,-6.53 -25.36,-17.32 -31.06,-26.29 L-60,4.38 Z"/></clipPath>` : ''}<g ${view === 'front' ? `clip-path="url(#cn-${id})"` : ''}><g><image href="${ASSETS['skin_' + view]}" x="0" y="0" width="600" height="1402" clip-path="url(#ck-${id})"/></g></g>`;
+  // Gola
+  if (view === 'front' && val('gola') !== 'v') h += `<path d="${g.neckO}" stroke="${val('corGola')}" stroke-width="16" fill="none"/>`;
+  else h += `<clipPath id="cg-${id}"><path clip-rule="evenodd" d="M0,0 H600 V1402 H0 Z "/></clipPath><g clip-path="url(#cg-${id})">${pEl('gola', `fill="${val('corGola')}" stroke="${val('corGola')}" stroke-width="${view === 'front' ? 0 : 3}" stroke-linejoin="round"`)}</g>`;
+  // Mangas raglan por cima de tudo: cada manga com o próprio sombreado (dobra da barra em cima da barra real)
+  const fillM = val('mangaModo') === 'cor' ? `<rect x="0" y="150" width="600" height="420" fill="${val('corManga')}"/>` : `<rect x="0" y="150" width="600" height="420" fill="${cb}"/>${artSvg}`;
+  for (const [k, tk] of [['mangaE', 'tiraE'], ['mangaD', 'tiraD']]) {
+    const b = SLEEVE_BOX[view][k], c = SLEEVE_CROP[view][k], [PW, PH] = SHADE_SIZE[view];
+    const sx = b.width / c[2], sy = b.height / c[3];
+    // borda de fora: onde o corpo passa da manga, pinta com a manga
+    const ex = k === 'mangaE' ? b.x - 20 : b.x + b.width - 16, ey = b.y + 20, eh = b.height - 20;
+    h += `<clipPath id="ce${k}-${id}"><rect x="${ex}" y="${ey}" width="36" height="${eh}"/></clipPath>
+      <mask id="me${k}-${id}" maskUnits="userSpaceOnUse" x="0" y="0" width="600" height="1402"><g clip-path="url(#ce${k}-${id})">${pEl('corpo', 'fill="#fff"')}</g>${pEl(k, 'fill="#000"')}</mask>
+      <g mask="url(#me${k}-${id})">${fillM}<image href="${ASSETS['shade_' + view]}" x="${b.x - c[0] * sx}" y="${b.y - c[1] * sy}" width="${PW * sx}" height="${PH * sy}" preserveAspectRatio="none" style="mix-blend-mode:multiply"/></g>`;
+    h += `<mask id="m${k}-${id}" maskUnits="userSpaceOnUse" x="0" y="0" width="600" height="1402">${pEl(k, 'fill="#fff"')}</mask>
+      <g mask="url(#m${k}-${id})">${fillM}
+        <image href="${ASSETS['shade_' + view]}" x="${b.x - c[0] * sx}" y="${b.y - c[1] * sy}" width="${PW * sx}" height="${PH * sy}" preserveAspectRatio="none" style="mix-blend-mode:multiply"/>
+        ${$('usePunho').checked ? (PIECES[tk] ? pEl(tk, `fill="${val('corPunho')}"`) : PIECES.tiras ? pEl('tiras', `fill="${val('corPunho')}"`) : '') : ''}</g>`;
+  }
+  h += sleeveLogos(view, SLEEVE_BOX[view], k => pEl(k));
+  $(view === 'front' ? 'vFront' : 'vBack').innerHTML = h;
+}
+function render() {
+  renderView('front'); renderView('back');
+  $('tagCam').textContent = 'MODELO CAMISA: ' + S.modelCam + (S.tipo === 'polo' ? ' · GOLA POLO' : S.tipo === 'redonda' ? ' · GOLA REDONDA' : ' · RAGLAN');
+  $('tagCal').textContent = 'MODELO CALÇÃO: ' + S.modelCal;
+}
+
+/* ===== Lista de modelos ===== */
+function thumb(m, part, cod) {
+  const g = GEO.front, bx = g.box;
+  return `<svg viewBox="${bx.x - 10} ${bx.y - 10} ${bx.w + 20} ${bx.h + 20}" style="width:100%;aspect-ratio:1;display:block"><defs><clipPath id="tc-${cod}">${g.shirtEl()}</clipPath></defs><g clip-path="url(#tc-${cod})"><rect x="0" y="0" width="600" height="1402" fill="${val('cb')}"/>${artEl('front', m, val('cb'), val('c1'), val('c2')).replace(/<image href="data:image\/svg[^"]*"[^>]*>/, x => x)}<image href="${ASSETS.shade_front}" x="${bx.x}" y="${bx.y}" width="${bx.w}" height="${bx.h}" preserveAspectRatio="none" style="mix-blend-mode:multiply"/></g></svg>`;
+}
+let gridSig = '';
+function renderGrid() {
+  const p = S.part, cur = p === 'camisa' ? S.modelCam : S.modelCal;
+  $('grid').innerHTML = Object.keys(S.models[p]).sort((a, b) => b.localeCompare(a, undefined, {numeric: true})).map(cod =>
+    `<div class="mod ${cod === cur ? 'on' : ''}" data-cod="${cod}">${thumb(S.models[p][cod], p, cod)}<div class="cap">Cod. Modelo: ${cod}</div></div>`).join('');
+}
+$('grid').addEventListener('click', e => {
+  const el = e.target.closest('.mod'); if (!el) return;
+  const cod = el.dataset.cod;
+  const mm = S.models.camisa[cod];
+  if (S.part === 'camisa' && mm && mm.cores) { for (const [k, c] of Object.entries(mm.cores)) if ($(k)) $(k).value = c; }
+  if (S.part === 'camisa') $('lblC3').style.display = mm && mm.ncores >= 4 ? '' : 'none';
+  if (S.part === 'camisa') { S.modelCam = cod; if ($('syncModel').checked && S.models.calcao[cod]) S.modelCal = cod; }
+  else { S.modelCal = cod; if ($('syncModel').checked && S.models.camisa[cod]) S.modelCam = cod; }
+  S.artF = S.artC = null; renderGrid(); render();
+});
+document.querySelectorAll('.seg button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('.seg button').forEach(x => x.classList.toggle('on', x === b)); S.part = b.dataset.part; renderGrid();
+});
+
+/* ===== Abas ===== */
+const TABS = [
+  ['modelos', 'Modelos / Estampas', '<path d="M20 10 L32 6 Q40 14 48 6 L60 10 L70 24 L58 30 L56 26 L56 72 L24 72 L24 26 L22 30 L10 24 Z" fill="#f28c00" stroke="#222" stroke-width="2"/>'],
+  ['acab', 'Acabamentos', '<path d="M20 10 L32 6 Q40 14 48 6 L60 10 L70 24 L58 30 L56 26 L56 72 L24 72 L24 26 L22 30 L10 24 Z" fill="#fff" stroke="#222" stroke-width="3"/><path d="M32 6 Q40 14 48 6" stroke="#222" stroke-width="5" fill="none"/>'],
+  ['nome', 'Nome e Número', '<path d="M20 10 L32 6 Q40 14 48 6 L60 10 L70 24 L58 30 L56 26 L56 72 L24 72 L24 26 L22 30 L10 24 Z" fill="#fff" stroke="#222" stroke-width="3"/><text x="40" y="24" font-size="10" font-weight="900" text-anchor="middle">NOME</text><text x="40" y="58" font-size="30" font-weight="900" text-anchor="middle">10</text>'],
+  ['escudo', 'Escudo e Patrocínio', '<path d="M20 10 L32 6 Q40 14 48 6 L60 10 L70 24 L58 30 L56 26 L56 72 L24 72 L24 26 L22 30 L10 24 Z" fill="#fff" stroke="#222" stroke-width="3"/><rect x="30" y="38" width="20" height="5" fill="#222"/><path d="M44 18 h8 v8 q-4 4 -8 0z" fill="#222"/>'],
+  ['upload', 'Upload de Imagem', '<rect x="12" y="20" width="44" height="40" rx="6" fill="#222"/><circle cx="26" cy="32" r="5" fill="#fff"/><path d="M14 56 L30 40 L40 50 L46 44 L56 56Z" fill="#fff"/><circle cx="58" cy="20" r="11" fill="#222"/><path d="M58 14v12M52 20h12" stroke="#fff" stroke-width="3"/>']
+];
+$('tabs').innerHTML = TABS.map(([k, t, ic], i) => `<button class="tab ${i ? '' : 'on'}" data-k="${k}"><div class="box"><svg viewBox="0 0 80 80">${ic}</svg></div><span>${t}</span></button>`).join('');
+function setTab(k) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.toggle('on', t.dataset.k === k));
+  document.querySelectorAll('.pane').forEach(p => p.classList.toggle('on', p.dataset.pane === k));
+  const t = TABS.find(x => x[0] === k); $('phTitle').textContent = t[1]; $('phIcon').innerHTML = `<svg viewBox="0 0 80 80" width="30" height="30">${t[2]}</svg>`;
+}
+$('tabs').addEventListener('click', e => { const b = e.target.closest('.tab'); if (b) setTab(b.dataset.k); });
+setTab('modelos');
+
+/* ===== Entradas ===== */
+let rafR = 0, gridT = 0;
+function scheduleRender(grid) {
+  if (!rafR) rafR = requestAnimationFrame(() => { rafR = 0; render(); });
+  if (grid) { clearTimeout(gridT); gridT = setTimeout(renderGrid, 250); }
+}
+document.querySelectorAll('input,select').forEach(el => {
+  if (el.type === 'file' || el.closest('dialog')) return;
+  el.addEventListener('input', () => {
+    if ($('syncCores').checked && el.id === 'cb') $('sb').value = val('cb');
+    if (el.id === 'mangaArte') $('mangaModo').value = el.checked ? 'arte' : 'cor';
+    scheduleRender(['cb', 'c1', 'c2', 'c3'].includes(el.id));
+  });
+});
+const readFile = (f, asText) => new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); asText ? fr.readAsText(f) : fr.readAsDataURL(f); });
+const isSvgFile = f => /svg/i.test(f.type) || /\.svg$/i.test(f.name);
+async function fileToArt(f) { if (!f) return null; return isSvgFile(f) ? 'data:image/svg+xml;base64,' + toB64(await readFile(f, true)) : await readFile(f); }
+[['fEscudo', 'escudo'], ['fPatro', 'patro'], ['fPatroC', 'patroC'], ['fMangaE', 'logoE'], ['fNuca', 'nuca'], ['fMangaD', 'logoD'], ['fArtF', 'artF'], ['fArtC', 'artC']].forEach(([id, k]) =>
+  $(id).addEventListener('change', async e => { S[k] = await fileToArt(e.target.files[0]); render(); }));
+$('btnLimpar').onclick = () => { S.escudo = S.patro = S.patroC = S.logoE = S.logoD = S.nuca = null; ['fEscudo', 'fPatro', 'fPatroC', 'fMangaE', 'fMangaD', 'fNuca'].forEach(i => $(i).value = ''); render(); };
+
+/* ===== Adicionar modelo ===== */
+$('btnAddModel').onclick = () => { $('addPart').value = S.part; $('dlgAdd').showModal(); };
+$('addCancel').onclick = () => $('dlgAdd').close();
+$('addOk').onclick = async () => {
+  const cod = val('addCod').trim(), part = val('addPart'), f = $('addF').files[0], c = $('addC').files[0];
+  if (!cod || !f) { $('addCod').placeholder = 'Informe o código e a frente'; $('addCod').focus(); return; }
+  const svg = isSvgFile(f);
+  const read = async x => x ? (svg && isSvgFile(x) ? await readFile(x, true) : await readFile(x)) : null;
+  S.models[part][cod] = {front: await read(f), back: await read(c), isSvg: svg};
+  if (part === 'camisa') S.modelCam = cod; else S.modelCal = cod;
+  S.part = part; document.querySelectorAll('.seg button').forEach(x => x.classList.toggle('on', x.dataset.part === part));
+  $('dlgAdd').close(); renderGrid(); render();
+};
+
+/* ===== Gabarito para o Corel ===== */
+function gabaritoSVG(view) {
+  const keys = (y, fs) => `<g id="CORES_CHAVE" font-family="Arial" font-size="${fs}">
+    <rect x="0" y="${y}" width="${fs * 1.6}" height="${fs * 1.6}" fill="#0000FF"/><text x="${fs * 2}" y="${y + fs * 1.2}">#0000FF = Cor Base</text>
+    <rect x="${fs * 14}" y="${y}" width="${fs * 1.6}" height="${fs * 1.6}" fill="#FF0000"/><text x="${fs * 16}" y="${y + fs * 1.2}">#FF0000 = Cor 1</text>
+    <rect x="${fs * 26}" y="${y}" width="${fs * 1.6}" height="${fs * 1.6}" fill="#00FF00"/><text x="${fs * 28}" y="${y + fs * 1.2}">#00FF00 = Cor 2</text></g>`;
+  if (view === 'front') {
+    // mesmo quadro da peca PARTE_CAMISETA_FRENTE_RAGLAN do Corel
+    const inv = k => { const m = PIECES_ALL.front[k].t.match(/translate\(([-\d.]+),([-\d.]+)\) scale\(([-\d.]+)\)/); const L = 0.328332;
+      return `translate(${((m[1] - 80) / L).toFixed(3)},${((m[2] - 238) / L).toFixed(3)}) scale(${(m[3] / L).toFixed(6)})`; };
+    const guide = k => `<path id="GUIA_${k.toUpperCase()}" transform="${inv(k)}" d="${PIECES_ALL.front[k].d}"/>`;
+    return `<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="216.458mm" height="251.018mm" viewBox="0 0 1255.24 1455.65">
+  <!-- GABARITO FRENTE: mesmo tamanho da peca PARTE_CAMISETA_FRENTE. Desenhe a arte por cima, apague as guias e exporte em SVG com o QUADRO selecionado junto -->
+  <rect id="QUADRO" x="0" y="0" width="1255.24" height="1455.65" fill="none" stroke="none"/>
+  <g fill="none" stroke="#e3262b" stroke-width="2.5" stroke-dasharray="10 6">${guide('corpo')}</g>
+  <g fill="none" stroke="#1f6fe3" stroke-width="2" stroke-dasharray="6 5">${['mangaE', 'mangaD', 'gola', 'tiras'].map(guide).join('')}</g>
+  ${keys(1460, 26).replace('<g id', '<g transform="translate(0,-90)" id')}
+</svg>`;
+  }
+  const g = GEO.back, f = AF.back;
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="${f.w}" height="${f.h}" viewBox="${f.x} ${f.y} ${f.w} ${f.h}">
+  <!-- GABARITO COSTAS (provisorio) -->
+  <rect id="QUADRO" x="${f.x}" y="${f.y}" width="${f.w}" height="${f.h}" fill="none" stroke="none"/>
+  <path id="GUIA_CAMISA" d="${g.shirt}" fill="none" stroke="#e3262b" stroke-width="2" stroke-dasharray="8 5"/>
+  ${keys(f.y + f.h - 30, 12).replace('<g id', `<g transform="translate(${f.x + 10},0)" id`)}
+</svg>`;
+}
+let DL = null; try { window.claude && claude.use('downloads').then(d => DL = d).catch(() => {}); } catch (e) {}
+async function download(name, href) {
+  if (DL) { try { const blob = await (await fetch(href)).blob(); await DL.save({filename: name, data: blob}); return; } catch (e) { console.warn(e); } }
+  const a = document.createElement('a'); a.href = href; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+}
+$('btnGabarito').onclick = () => {
+  download('gabarito_frente.svg', 'data:image/svg+xml;base64,' + toB64(gabaritoSVG('front')));
+  setTimeout(() => download('gabarito_costas.svg', 'data:image/svg+xml;base64,' + toB64(gabaritoSVG('back'))), 400);
+};
+
+/* ===== Exportar ===== */
+function svgToCanvas(svgEl, scale) {
+  return new Promise(res => {
+    let s = new XMLSerializer().serializeToString(svgEl).replace('<svg ', '<svg xmlns:xlink="http://www.w3.org/1999/xlink" width="600" height="1402" ');
+    const ids = [...new Set([...s.matchAll(/url\(#(mk-[^)]+)\)/g)].map(x => x[1]))];
+    if (ids.length) { const defs = ids.map(i => { const n = document.getElementById(i); return n ? new XMLSerializer().serializeToString(n) : ''; }).join(''); s = s.replace(/(<svg[^>]*>)/, `$1<defs>${defs}</defs>`); }
+    const img = new Image();
+    img.onload = () => { const c = document.createElement('canvas'); c.width = 600 * scale; c.height = 1402 * scale; c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); res(c); };
+    img.src = 'data:image/svg+xml;base64,' + toB64(s.includes('xmlns="') ? s : s.replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" '));
+  });
+}
+$('btnPNG').onclick = async () => {
+  const sc = 2, f = await svgToCanvas($('vFront'), sc), b = await svgToCanvas($('vBack'), sc);
+  const c = document.createElement('canvas'); c.width = f.width * 2 + 40 * sc; c.height = f.height + 80 * sc;
+  const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
+  x.drawImage(f, 0, 40 * sc); x.drawImage(b, f.width + 40 * sc, 40 * sc);
+  x.fillStyle = '#1f3b52'; x.font = `bold ${16 * sc}px sans-serif`;
+  x.fillText(`MODELO CAMISA: ${S.modelCam}`, 20 * sc, 26 * sc);
+  download(`uniforme_${S.modelCam}.png`, c.toDataURL('image/png'));
+};
+// Exporta só a arte (sem avatar/sombra) de cada peça, na cor escolhida, no tamanho do gabarito
+async function pieceCanvas(view, piece) {
+  const g = GEO[view];
+  const m = piece === 'camisa' ? S.models.camisa[S.modelCam] : S.models.calcao[S.modelCal];
+  const cs = piece === 'camisa' ? ['cb', 'c1', 'c2'] : ['sb', 's1', 's2'];
+  const artSvg = piece === 'camisa' ? artEl(view, m, ...cs.map(val)) : '';
+  const path = piece === 'camisa' ? g.shirtEl() : g.shortsEl();
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('xmlns', 'http://www.w3.org/2000/svg'); svg.setAttribute('viewBox', '0 0 600 1402');
+  svg.innerHTML = `<defs><clipPath id="k">${path}</clipPath></defs><g clip-path="url(#k)"><rect width="600" height="1402" fill="${val(cs[0])}"/>${artSvg}</g>`;
+  return svgToCanvas(svg, 3);
+}
+$('btnPecas').onclick = async () => {
+  const list = [['front', 'camisa'], ['back', 'camisa'], ['front', 'calcao'], ['back', 'calcao']];
+  for (const [v, p] of list) {
+    const c = await pieceCanvas(v, p);
+    download(`${p}_${p === 'camisa' ? S.modelCam : 'liso'}_${v === 'front' ? 'frente' : 'costas'}.png`, c.toDataURL('image/png'));
+    await new Promise(r => setTimeout(r, 400));
+  }
+};
+
+/* ===== Orçamento ===== */
+$('btnOrc').onclick = () => {
+  $('oResumo').textContent = `Camisa ${S.tipo === 'polo' ? 'Gola Polo' : S.tipo === 'redonda' ? 'Gola Redonda' : 'Raglan'} ${S.modelCam} (base ${val('cb')}, cor 1 ${val('c1')}, cor 2 ${val('c2')}) · Calção ${val('sb')} · Meião ${val('mb')} · Nome "${val('nome')}" nº ${val('numero')}`;
+  setWa(); $('dlgOrc').showModal();
+};
+$('oCancel').onclick = () => $('dlgOrc').close();
+const setWa = () => { $('oOk').href = 'https://wa.me/?text=' + encodeURIComponent(`Olá! Quero um orçamento.\nNome: ${val('oNome')}\nQuantidade: ${val('oQtd')}\n${$('oResumo').textContent}`); };
+['oNome', 'oQtd'].forEach(i => $(i).addEventListener('input', setWa));
+
+document.querySelectorAll('#tipoSeg button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('#tipoSeg button').forEach(x => x.classList.toggle('on', x === b));
+  S.tipo = b.dataset.tipo; $('lblRecorte').style.display = $('lblTri').style.display = S.tipo === 'polo' ? '' : 'none'; render();
+});
+renderGrid(); render();
+loadModelos.then(() => { renderGrid(); render(); });
+</script>
+</body>
+</html>

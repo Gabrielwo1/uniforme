@@ -1,0 +1,1 @@
+{"cod": "602", "cores": {"cb": "#3e4095", "c1": "#4756a3", "corManga": "#ed3237", "corGola": "#ed3237", "corPunho": "#2e3192"}, "ncores": 2, "src": {"front": "models/602_front.svg", "back": "models/602_back.svg"}, "masks": {"front": {"1": "models/602_front_1.png"}, "back": {"1": "models/602_back_1.png"}}}
