@@ -102,6 +102,14 @@ export interface Estampa {
   /** Estilo físico da gola no palco (ex. "bico") — ver `moldeDemo`. */
   golaEstilo?: string;
   camadas: CamadaEstampa[];
+  /** Só aparece na galeria desta modelagem (os modelos que já existiam tinham uma gola própria).
+      Ausente = serve qualquer modelagem. */
+  corteFixo?: CorteCamisola;
+  /** A arte corre pelas mangas ao escolher este modelo. */
+  mangaArtePadrao?: boolean;
+  /** Camadas do desenho que NÃO têm seletor próprio: seguem uma zona da peça ('corpo', 'manga',
+      'gola', 'tiras') ou ficam numa cor fixa (um `#rrggbb`). Ver `papel` das camadas. */
+  ligacoes?: Record<string, string>;
   /** Janela (viewBox) do desenho para a miniatura quadrada da galeria —
       mostra o padrão flat, como na referência, e não a peça vestida. */
   amostraViewBox?: string;
@@ -157,9 +165,27 @@ export interface PecaConfig {
   cores: Record<string, string>;
 }
 
+/** Modelagens da camisola do motor do designer (2026-12-17): a mesma estampa veste-se em
+    qualquer uma. */
+export type CorteCamisola = 'raglan' | 'polo' | 'redonda';
+
+export const CORTES_CAMISOLA: CorteCamisola[] = ['raglan', 'polo', 'redonda'];
+
+export const CORTE_LABEL: Record<CorteCamisola, string> = {
+  raglan: 'Raglan',
+  polo: 'Gola Polo',
+  redonda: 'Gola Redonda',
+};
+
 /** O conjunto completo em edição. */
 export interface KitDesign {
   pecas: Record<PecaKit, PecaConfig>;
+  /** Modelagem da camisola. Ausente (conjuntos antigos) = raglan. */
+  corte?: CorteCamisola;
+  /** Mangas com a estampa do corpo, em vez de cor lisa. */
+  mangaArte?: boolean;
+  /** Tiras nas mangas e na barra. Ausente = com tiras. */
+  tiras?: boolean;
   /** Nomes, números e logos aplicados — ver `Aplicacao`. Pode faltar em
       conjuntos guardados antes desta funcionalidade. */
   aplicacoes?: Aplicacao[];

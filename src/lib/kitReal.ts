@@ -1,7 +1,7 @@
 import type { ModeloConvertido } from './converterMolde';
 import type { Estampa, LadoKit, PecaKit } from '@/types/kit';
 import { registarEstampas, corteComArte } from './kitDemo';
-import { AMOSTRAS, CAIXAS, type Caixa } from './kitCaixas';
+import { AMOSTRAS, CAIXAS, type Caixa } from './kitCaixasLegado';
 import { fetchKitTemplates, type KitTemplateRow } from './api';
 import * as milan from './estampas/milanDados';
 

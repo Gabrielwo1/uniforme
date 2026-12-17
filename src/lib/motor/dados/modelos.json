@@ -1,0 +1,68 @@
+[
+ {
+  "cod": "603",
+  "cores": {
+   "cb": "#315981",
+   "c1": "#2c4f6f",
+   "c2": "#fcd23b",
+   "c3": "#2c86ac",
+   "corManga": "#315981",
+   "corGola": "#fcd23b",
+   "corPunho": "#fcd23b"
+  },
+  "ncores": 4,
+  "masks": {
+   "front": {
+    "1": "/motor/modelos/603_front_1.png",
+    "2": "/motor/modelos/603_front_2.png",
+    "3": "/motor/modelos/603_front_3.png"
+   },
+   "back": {
+    "1": "/motor/modelos/603_back_1.png",
+    "2": "/motor/modelos/603_back_2.png",
+    "3": "/motor/modelos/603_back_3.png"
+   }
+  }
+ },
+ {
+  "cod": "602",
+  "cores": {
+   "cb": "#3e4095",
+   "c1": "#4756a3",
+   "corManga": "#ed3237",
+   "corGola": "#ed3237",
+   "corPunho": "#2e3192"
+  },
+  "ncores": 2,
+  "masks": {
+   "front": {
+    "1": "/motor/modelos/602_front_1.png"
+   },
+   "back": {
+    "1": "/motor/modelos/602_back_1.png"
+   }
+  }
+ },
+ {
+  "cod": "601",
+  "cores": {
+   "cb": "#3e4095",
+   "c1": "#4756a3",
+   "c2": "#33305a",
+   "corManga": "#ed3237",
+   "corGola": "#ed3237",
+   "corPunho": "#2e3192"
+  },
+  "ncores": 3,
+  "masks": {
+   "front": {
+    "1": "/motor/modelos/601_front_1.png",
+    "2": "/motor/modelos/601_front_2.png"
+   },
+   "back": {
+    "1": "/motor/modelos/601_back_1.png",
+    "2": "/motor/modelos/601_back_2.png"
+   }
+  }
+ }
+]

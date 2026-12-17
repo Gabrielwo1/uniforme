@@ -25,6 +25,7 @@
 
 import type { LadoKit } from '@/types/kit';
 import { daManga, doFundo } from './costurasPadrao';
+import type { Papel } from './papeisCamada';
 
 const FORMAS = ['path', 'rect', 'circle', 'ellipse', 'polygon', 'polyline', 'line'] as const;
 type Forma = (typeof FORMAS)[number];
@@ -68,6 +69,8 @@ export interface CamadaConvertida {
   id: string;
   cor: string;
   svg: string;
+  /** O que esta cor é (ver `papeisCamada`). Ausente = camada livre do desenho. */
+  papel?: Papel;
   /** Só durante a conversão: o que casa esta camada entre a frente e o verso. */
   chave?: string;
 }
@@ -917,7 +920,9 @@ function montarLados(
           .map((le) => daManga(lado, q, le === 'Esq' ? 'esq' : 'dir')).join(' ');
         if (d) svg = `<path fill="${f.cor}" d="${d}"/>`;
       }
-      return { id: `cor${i + 1}`, cor: f.cor, svg };
+      // o fundo é a cor base e a manga pintada na arte é a manga: já vêm ligadas (o cliente confirma depois)
+      const papel: Papel | undefined = f.chave === 'fundo' ? 'base' : f.chave.startsWith('manga:') ? 'manga' : undefined;
+      return { id: `cor${i + 1}`, cor: f.cor, svg, ...(papel && { papel }) };
     });
     const zonas: Record<string, string> = {};
     const gola = maiusculas(b.soltas.gola), punho = maiusculas(b.soltas.punho);

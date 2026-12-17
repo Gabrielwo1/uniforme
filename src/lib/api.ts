@@ -1,3 +1,4 @@
+import type { Papel } from './papeisCamada';
 import type {
   BaseImages,
   ColorRegion,
@@ -203,7 +204,7 @@ export interface KitTemplateRow {
   /** Estilo FÍSICO da gola no palco (ex. "bico") — troca a imagem da zona
       gola do boneco. Ausente/null = gola redonda padrão do mockup. */
   gola_estilo?: string | null;
-  camadas: { id: string; cor: string; svg: string }[];
+  camadas: { id: string; cor: string; svg: string; papel?: Papel }[];
   enabled: boolean;
   created_at: string;
 }

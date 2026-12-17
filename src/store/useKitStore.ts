@@ -1,8 +1,8 @@
 import { create } from 'zustand';
 import logoKypzl from '@/assets/kypzl-logo-branca.png';
-import type { Aplicacao, KitDesign, PecaConfig, PecaKit, TipoAplicacao } from '@/types/kit';
+import type { Aplicacao, CorteCamisola, KitDesign, PecaConfig, PecaKit, TipoAplicacao } from '@/types/kit';
 import { PECAS_KIT } from '@/types/kit';
-import { estampaDemoPorId, estampasDemo } from '@/lib/kitDemo';
+import { configDeEstampa, estampaDoMotor, estampasDoMotor, modeloInicial } from '@/lib/motor/catalogo';
 import { locaisPara } from '@/lib/kitLocais';
 
 /**
@@ -13,18 +13,36 @@ import { locaisPara } from '@/lib/kitLocais';
  * recebem a peça de ORIGEM e depois propagam — quem mexeu manda.
  */
 
+/** A última estampa escolhida em cada modelagem (para voltar a ela ao regressar a esse separador). */
+const ULTIMA_POR_CORTE: Partial<Record<CorteCamisola, string>> = {};
+
 function configInicial(peca: PecaKit): PecaConfig {
-  const estampa = estampasDemo(peca)[0];
-  return { estampaId: estampa.id, coresZonas: {}, cores: {} };
+  // o simulador abre como o do designer: modelo inicial e as cores dele
+  return configDeEstampa(peca, estampaDoMotor(peca, peca === 'camisola' ? modeloInicial() : 'liso'));
+}
+
+/** Com o cadeado fechado, calção e meião levam SEMPRE a cor base da camisola (o punho do meião
+    e as zonas da camisola ficam como estão). */
+function comBaseDaCamisola(pecas: KitDesign['pecas']): KitDesign['pecas'] {
+  const base = pecas.camisola.coresZonas.corpo;
+  if (!base) return pecas;
+  return {
+    ...pecas,
+    calcao: { ...pecas.calcao, coresZonas: { ...pecas.calcao.coresZonas, corpo: base } },
+    meiao: { ...pecas.meiao, coresZonas: { ...pecas.meiao.coresZonas, corpo: base } },
+  };
 }
 
 function designInicial(): KitDesign {
   return {
-    pecas: {
+    pecas: comBaseDaCamisola({
       camisola: configInicial('camisola'),
       calcao: configInicial('calcao'),
       meiao: configInicial('meiao'),
-    },
+    }),
+    corte: 'raglan',
+    mangaArte: false,
+    tiras: true,
     sincronizado: true,
     // o simulador ABRE como a referência do concorrente (pedido do
     // cliente, 2026-09-04): escudo KYPZL ao peito E número 10 nas costas,
@@ -108,7 +126,9 @@ export interface KitStore {
   setEstampa: (origem: PecaKit, estampaId: string) => void;
   setCorZona: (origem: PecaKit, zonaId: string, cor: string) => void;
   setCorCamada: (origem: PecaKit, camadaId: string, cor: string) => void;
-  cicloEstampa: (origem: PecaKit, direcao: 1 | -1) => void;
+  setCorte: (corte: CorteCamisola) => void;
+  setMangaArte: (ligado: boolean) => void;
+  setTiras: (ligado: boolean) => void;
   toggleSincronizar: () => void;
   reset: () => void;
 
@@ -130,38 +150,32 @@ export const useKitStore = create<KitStore>((set, get) => ({
      que fazia a cor base seguir sem ninguém perceber porquê. */
   alvos: (origem) => (get().design.sincronizado ? PECAS_KIT : [origem]),
 
-  setEstampa: (origem, estampaId) => {
-    const alvos = get().alvos(origem);
+  /* Só a camisola tem modelos: calção e meião do designer são lisos. Escolher um modelo
+     adota as cores de origem dele (cor base, camadas, mangas, gola e tiras), como no
+     simulador do designer — por isso o calção e o meião ficam como estavam. */
+  setEstampa: (_origem, estampaId) => {
+    const estampa = estampaDoMotor('camisola', estampaId);
+    if (estampa.corteFixo) ULTIMA_POR_CORTE[estampa.corteFixo] = estampa.id;
     set((s) => {
-      const pecas = { ...s.design.pecas };
-      for (const peca of alvos) {
-        // as estampas são por peça: casa pelo código, não pelo id
-        const cod = estampaDemoPorId(origem, estampaId).codModelo;
-        const equivalente =
-          estampasDemo(peca).find((e) => e.codModelo === cod) ?? estampasDemo(peca)[0];
-        pecas[peca] = {
-          ...pecas[peca],
-          estampaId: equivalente.id,
-          // troca de estampa reinicia as cores das camadas (os ids mudam) e
-          // adota a cor de fundo do tema no corpo — senão a peça não fica
-          // como a miniatura da galeria promete. Gola e punhos ficam como
-          // estavam, EXCETO quando o modelo traz cor própria para a zona
-          // (coresZonasPadrao): é o que faz as variantes "gola verde"/"gola
-          // branca" abrirem como o cliente as desenhou.
-          cores: {},
-          coresZonas: {
-            ...pecas[peca].coresZonas,
-            corpo: equivalente.corBasePadrao,
-            ...equivalente.coresZonasPadrao,
-          },
-        };
-      }
-      return { design: { ...s.design, pecas } };
+      const pecas = { ...s.design.pecas, camisola: configDeEstampa('camisola', estampa) };
+      return {
+        design: {
+          ...s.design,
+          // os modelos que já existiam trazem a sua gola e a arte pela manga
+          corte: estampa.corteFixo ?? s.design.corte,
+          mangaArte: estampa.mangaArtePadrao ?? false,
+          pecas: s.design.sincronizado ? comBaseDaCamisola(pecas) : pecas,
+        },
+      };
     });
   },
 
+  /* O cadeado liga a COR BASE das três peças (como o "Sincronizar cores" do designer): mexer na
+     base de uma, mexe nas outras duas, e escolher um modelo novo leva o calção e o meião atrás.
+     Gola, mangas, tiras e o punho do meião são de uma peça só. */
   setCorZona: (origem, zonaId, cor) => {
-    const alvos = get().alvos(origem);
+    const alvos: PecaKit[] =
+      zonaId === 'corpo' && get().design.sincronizado ? PECAS_KIT : [origem];
     set((s) => {
       const pecas = { ...s.design.pecas };
       for (const peca of alvos) {
@@ -174,29 +188,51 @@ export const useKitStore = create<KitStore>((set, get) => ({
     });
   },
 
-  setCorCamada: (origem, camadaId, cor) => {
-    const alvos = get().alvos(origem);
-    set((s) => {
-      const pecas = { ...s.design.pecas };
-      for (const peca of alvos) {
-        pecas[peca] = {
-          ...pecas[peca],
-          cores: { ...pecas[peca].cores, [camadaId]: cor },
-        };
+  setCorCamada: (origem, camadaId, cor) =>
+    set((s) => ({
+      design: {
+        ...s.design,
+        pecas: {
+          ...s.design.pecas,
+          [origem]: {
+            ...s.design.pecas[origem],
+            cores: { ...s.design.pecas[origem].cores, [camadaId]: cor },
+          },
+        },
+      },
+    })),
+
+  /* Cada estampa tem a SUA modelagem (a gola em que foi desenhada): trocar de Raglan para Polo ou
+     Redonda não veste a estampa noutra gola, passa para uma estampa dessa modelagem — a última que
+     o cliente tinha escolhido nela, ou a primeira. */
+  setCorte: (corte) => {
+    const s = get();
+    const atual = estampaDoMotor('camisola', s.design.pecas.camisola.estampaId);
+    if (atual.corteFixo && atual.corteFixo !== corte) {
+      const lista = estampasDoMotor('camisola').filter((e) => !e.corteFixo || e.corteFixo === corte);
+      const alvo = lista.find((e) => e.id === ULTIMA_POR_CORTE[corte]) ?? lista[0];
+      if (alvo) {
+        get().setEstampa('camisola', alvo.id);
+        return;
       }
-      return { design: { ...s.design, pecas } };
-    });
+    }
+    set((st) => ({ design: { ...st.design, corte } }));
   },
+  setMangaArte: (ligado) => set((s) => ({ design: { ...s.design, mangaArte: ligado } })),
+  setTiras: (ligado) => set((s) => ({ design: { ...s.design, tiras: ligado } })),
 
-  cicloEstampa: (origem, direcao) => {
-    const lista = estampasDemo(origem);
-    const atual = lista.findIndex((e) => e.id === get().design.pecas[origem].estampaId);
-    const proxima = lista[(atual + direcao + lista.length) % lista.length];
-    get().setEstampa(origem, proxima.id);
-  },
-
+  // ao fechar o cadeado, calção e meião passam logo para a cor base da camisola
   toggleSincronizar: () =>
-    set((s) => ({ design: { ...s.design, sincronizado: !s.design.sincronizado } })),
+    set((s) => {
+      const sincronizado = !s.design.sincronizado;
+      return {
+        design: {
+          ...s.design,
+          sincronizado,
+          pecas: sincronizado ? comBaseDaCamisola(s.design.pecas) : s.design.pecas,
+        },
+      };
+    }),
 
   reset: () => set({ design: designInicial(), localEmFoco: null }),
 

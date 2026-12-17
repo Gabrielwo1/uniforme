@@ -1,22 +1,27 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Lock, LockOpen } from 'lucide-react';
 import { useKitStore } from '@/store/useKitStore';
-import { eCorte, estampaDemoPorId, estampasDemo, moldeDemo } from '@/lib/kitDemo';
 import {
+  CORTES_CAMISOLA,
+  CORTE_LABEL,
   LADOS_KIT,
   LADO_LABEL,
-  PECAS_KIT,
   PECA_LABEL,
   type Estampa,
   type LadoKit,
-  type PecaConfig,
   type PecaKit,
 } from '@/types/kit';
 import { cn } from '@/lib/utils';
-import { CamadaFixa } from './CamadaFixa';
-import { PecaMockup } from './PecaMockup';
-import { AMOSTRAS } from '@/lib/kitCaixas';
-import { CamadaAplicacoes } from './CamadaAplicacoes';
+import {
+  configDeEstampa,
+  estadoDoDesign,
+  estampaDoMotor,
+  estampasDoMotor,
+  miniaturaModelo,
+  zonasDaPeca,
+  useVersaoCatalogo,
+} from '@/lib/motor/catalogo';
+import { VistaJogador } from './VistaJogador';
 import { SeletorCor } from './SeletorCor';
 import { useT } from '@/i18n/useIdioma';
 
@@ -28,12 +33,14 @@ import { useT } from '@/i18n/useIdioma';
    O avatar novo é mais largo e o par já não cabe em todos os ecrãs — o
    visualizador ENCOLHE O PAR COMO UM TODO para caber, em vez de deixar as
    colunas transbordar. Nunca amplia: acima de 1 os PNG só perderiam nitidez. */
-const LARGURA_PAR = 380 * 2 + 24;
-const ALTURA_PAR = 615;
+const LARGURA_VISTA = 340;
+const ALTURA_VISTA = 794; // 340 × 1402/600: a vista do designer é o jogador inteiro
+const LARGURA_PAR = LARGURA_VISTA * 2 + 24;
+const ALTURA_PAR = ALTURA_VISTA;
 /* Em ecrã ESTREITO (telemóvel) o par encolhido ficava ilegível: abaixo
    desta largura o visualizador mostra UM lado de cada vez, grande, com o
    alternador Frente/Verso em pílula — como no concorrente. */
-const LARGURA_UM = 380;
+const LARGURA_UM = LARGURA_VISTA;
 const LIMIAR_MOVEL = 560;
 
 export function KitViewer({ fundo }: { fundo?: string }) {
@@ -50,7 +57,14 @@ export function KitViewer({ fundo }: { fundo?: string }) {
       const w = el.clientWidth;
       const um = w < LIMIAR_MOVEL;
       setMovel(um);
-      setEscala(Math.min(1, (w - (um ? 24 : 32)) / (um ? LARGURA_UM : LARGURA_PAR)));
+      // cabe na largura E na altura: o jogador inteiro (pés a cabeça) nunca fica cortado
+      setEscala(
+        Math.min(
+          1,
+          (w - (um ? 24 : 32)) / (um ? LARGURA_UM : LARGURA_PAR),
+          (el.clientHeight - (um ? 64 : 24)) / ALTURA_PAR,
+        ),
+      );
     };
     const ro = new ResizeObserver(ajustar);
     ro.observe(el);
@@ -64,7 +78,10 @@ export function KitViewer({ fundo }: { fundo?: string }) {
   return (
     <div
       ref={caixa}
-      className="relative flex h-full min-h-[560px] items-center justify-center overflow-hidden rounded-xl bg-gradient-to-b from-[#dfe4ea] to-[#b9c2cc] md:min-h-[660px] dark:from-[#1b1a19] dark:to-[#100f0f]"
+      className={cn(
+        'relative flex h-full min-h-[max(560px,calc(100dvh-13rem))] items-center justify-center overflow-hidden rounded-xl bg-gradient-to-b from-[#dfe4ea] to-[#b9c2cc] md:min-h-[max(700px,calc(100dvh-10rem))] dark:from-[#1b1a19] dark:to-[#100f0f]',
+        movel && 'pt-10',
+      )}
     >
       {fundo && (
         <>
@@ -126,102 +143,59 @@ export function KitViewer({ fundo }: { fundo?: string }) {
   );
 }
 
-/** Um lado completo do conjunto (camisola + calção + meião empilhados).
-    Sem etiqueta FRENTE/VERSO (retirada a pedido do cliente, 2026-09-04):
-    a pose diz o lado sozinha; no telemóvel há o alternador. */
+/** Um lado completo do conjunto: o jogador do designer já vestido (camisola, calção, meião
+    e chuteiras no mesmo desenho). Sem etiqueta FRENTE/VERSO (retirada a pedido do cliente,
+    2026-09-04): a pose diz o lado sozinha; no telemóvel há o alternador. */
 function ConjuntoLado({ lado }: { lado: LadoKit }) {
+  const design = useKitStore((s) => s.design);
+  const localEmFoco = useKitStore((s) => s.localEmFoco);
   return (
     <div className="flex flex-col items-center">
-      {/* As peças partilham uma tela comum que mapeia a coluna inteira
-          (ver scripts/montar-dino2.py): o layout está cosido nos PNG, por
-          isso os slots são todos idênticos, sem margens mágicas. */}
-      <div className="relative h-[615px] w-[380px]">
-        {/* mockup do designer: o avatar já vestido é o fundo. As peças
-            recoloridas assentam-lhe por cima ao pixel (mesma prancheta),
-            por isso não há folgas onde o kit do avatar espreite. */}
-        <CamadaFixa tipo="jogador" lado={lado} className="z-0" />
-        <PecaSlot peca="camisola" lado={lado} className="absolute inset-0 z-30" />
-        <PecaSlot peca="calcao" lado={lado} className="absolute inset-0 z-20" />
-        <PecaSlot peca="meiao" lado={lado} className="absolute inset-0 z-10" />
-        {/* chuteiras: camada estática, não recolorem */}
-        <CamadaFixa tipo="botas" lado={lado} className="z-[15]" />
+      <div style={{ width: LARGURA_VISTA, height: ALTURA_VISTA }}>
+        <VistaJogador design={design} lado={lado} destaque={localEmFoco} />
       </div>
     </div>
   );
 }
 
-function PecaSlot({
-  peca,
-  lado,
-  className,
-}: {
-  peca: PecaKit;
-  lado: LadoKit;
-  className?: string;
-}) {
-  const config = useKitStore((s) => s.design.pecas[peca]);
-  const aplicacoes = useKitStore((s) => s.design.aplicacoes);
-  const localEmFoco = useKitStore((s) => s.localEmFoco);
-  const estampa = estampaDemoPorId(peca, config.estampaId);
-  const molde = moldeDemo(peca, lado, estampa.golaEstilo);
-
-  return (
-    <PecaMockup
-      molde={molde}
-      estampa={estampa}
-      config={config}
-      className={cn('drop-shadow-lg', className)}
-    >
-      <CamadaAplicacoes
-        aplicacoes={aplicacoes ?? []}
-        peca={peca}
-        lado={lado}
-        viewBox={molde.viewBox}
-        mascara={molde.zonas.find((z) => z.recebeEstampa)?.imagem}
-        destaque={localEmFoco}
-      />
-    </PecaMockup>
-  );
-}
-
 /**
- * Galeria de estampas à maneira da referência: separadores por peça no
- * topo e grelha de QUADRADOS com o desenho do tema flat (não em forma de
- * peça). Com o cadeado fechado, escolher aqui muda as três peças.
+ * Galeria de modelos: no topo as MODELAGENS (Raglan, Gola Polo, Gola Redonda) e por baixo a grelha
+ * das estampas dessa modelagem. Cada estampa tem a sua: trocar de modelagem passa para outra estampa. Só a camisola tem modelos; o calção e o meião do designer são lisos.
  */
 export function GaleriaEstampas() {
   const t = useT();
-  const [peca, setPeca] = useState<PecaKit>('camisola');
-  const config = useKitStore((s) => s.design.pecas[peca]);
+  const estampaId = useKitStore((s) => s.design.pecas.camisola.estampaId);
+  const corte = useKitStore((s) => s.design.corte ?? 'raglan');
   const setEstampa = useKitStore((s) => s.setEstampa);
+  const setCorte = useKitStore((s) => s.setCorte);
+  useVersaoCatalogo(); // os modelos já existentes chegam depois, da base de dados
 
   return (
     <div className="rounded-lg border bg-card shadow-sm">
       <div className="flex items-center gap-1 border-b p-1.5">
-        {PECAS_KIT.map((p) => (
+        {CORTES_CAMISOLA.map((c) => (
           <button
-            key={p}
-            onClick={() => setPeca(p)}
+            key={c}
+            onClick={() => setCorte(c)}
             className={cn(
-              'flex-1 rounded-md px-2 py-1.5 text-xs font-bold transition',
-              p === peca
+              'flex-1 rounded-md px-1.5 py-1.5 text-xs font-bold transition',
+              c === corte
                 ? 'bg-foreground text-background'
                 : 'text-muted-foreground hover:bg-accent',
             )}
           >
-            {t(PECA_LABEL[p])}
+            {t(CORTE_LABEL[c])}
           </button>
         ))}
       </div>
 
-      <div className="grid grid-cols-3 gap-2 p-3">
-        {estampasDemo(peca).map((e) => (
+      <div className="grid max-h-[60vh] grid-cols-3 gap-2 overflow-y-auto p-3">
+        {estampasDoMotor('camisola').filter((e) => !e.corteFixo || e.corteFixo === corte).map((e) => (
           <MiniaturaEstampa
             key={e.id}
             estampa={e}
-            peca={peca}
-            ativa={e.id === config.estampaId}
-            onEscolher={() => setEstampa(peca, e.id)}
+            ativa={e.id === estampaId}
+            onEscolher={() => setEstampa('camisola', e.id)}
           />
         ))}
       </div>
@@ -230,41 +204,35 @@ export function GaleriaEstampas() {
 }
 
 /**
- * Miniatura da galeria: a PEÇA VESTIDA com o tema nas cores por omissão —
- * como na referência, um ícone da camisola/calção/meião e não um quadrado
- * de padrão flat. É o mesmo motor do visualizador, recortado à janela da
- * peça (AMOSTRAS): a miniatura nunca mente sobre o resultado.
+ * Miniatura da galeria: a camisola recortada, com a arte do modelo nas cores de origem dele —
+ * é o motor do designer, por isso a miniatura nunca mente sobre o resultado.
  *
- * Por baixo vai o CÓDIGO, não o nome: com o catálogo a crescer, "Cod. 044"
- * é o que a produção e o cliente trocam ao telefone. O nome fica no title.
+ * Por baixo vai o CÓDIGO, não o nome: com o catálogo a crescer, "Cod. 044" é o que a
+ * produção e o cliente trocam ao telefone.
  */
 function MiniaturaEstampa({
   estampa,
-  peca,
   ativa,
   onEscolher,
 }: {
   estampa: Estampa;
-  peca: PecaKit;
   ativa: boolean;
   onEscolher: () => void;
 }) {
   const t = useT();
-  // um modelo com corte próprio (raglan, polo) mostra-se nesse corte e com as cores dele
-  const corte = eCorte(estampa.golaEstilo);
-  const molde = moldeDemo(peca, 'frente', corte ? estampa.golaEstilo : undefined);
-  const [ax, ay, aw, ah] = (estampa.amostraViewBox ?? AMOSTRAS[peca])
-    .split(' ')
-    .map(Number);
-  const [, , telaW, telaH] = molde.viewBox.split(' ').map(Number);
-
-  // a config por omissão do tema: é o que a galeria promete que a peça
-  // fica se for escolhida sem mexer em nada
-  const config: PecaConfig = {
-    estampaId: estampa.id,
-    coresZonas: { corpo: estampa.corBasePadrao, ...(corte && estampa.coresZonasPadrao) },
-    cores: {},
-  };
+  const uid = useId();
+  const html = useMemo(() => {
+    const config = configDeEstampa('camisola', estampa);
+    const estado = estadoDoDesign({
+      pecas: {
+        camisola: config,
+        calcao: configDeEstampa('calcao', estampaDoMotor('calcao', 'liso')),
+        meiao: configDeEstampa('meiao', estampaDoMotor('meiao', 'liso')),
+      },
+      sincronizado: false,
+    });
+    return miniaturaModelo(estampa.id, estado, uid);
+  }, [estampa, uid]);
 
   return (
     <button
@@ -274,32 +242,13 @@ function MiniaturaEstampa({
     >
       <div
         className={cn(
-          'relative w-full overflow-hidden rounded-md border-2 bg-gradient-to-b from-[#f2f4f6] to-[#dde2e8] transition dark:from-[#26262a] dark:to-[#1a1a1d]',
+          'w-full overflow-hidden rounded-md border-2 bg-gradient-to-b from-[#f2f4f6] to-[#dde2e8] transition dark:from-[#26262a] dark:to-[#1a1a1d]',
           ativa
             ? 'border-primary ring-2 ring-primary/40'
             : 'border-border group-hover:border-foreground/40',
         )}
-        style={{ aspectRatio: `${aw} / ${ah}` }}
-      >
-        {/* a tela inteira, escalada e deslocada para a janela da peça
-            encher a miniatura — o recorte é do contentor, não das camadas */}
-        <div
-          className="absolute"
-          style={{
-            width: `${(telaW / aw) * 100}%`,
-            height: `${(telaH / ah) * 100}%`,
-            left: `${(-ax / aw) * 100}%`,
-            top: `${(-ay / ah) * 100}%`,
-          }}
-        >
-          <PecaMockup
-            molde={molde}
-            estampa={estampa}
-            config={config}
-            className="h-full w-full"
-          />
-        </div>
-      </div>
+        dangerouslySetInnerHTML={{ __html: html }}
+      />
       <span
         className={cn(
           'w-full truncate rounded-md px-1 py-0.5 text-center text-[11px] font-bold leading-tight',
@@ -350,7 +299,7 @@ export function CadeadoConjunto() {
         </span>
         <span className="block text-[11px] leading-tight opacity-80">
           {sincronizado
-            ? t('Cores e estampa acompanham nas três')
+            ? t('A cor base acompanha camisola, calção e meião')
             : t('Cada peça muda sozinha')}
         </span>
       </span>
@@ -362,9 +311,10 @@ export function CadeadoConjunto() {
 export function PainelCores({ peca }: { peca: PecaKit }) {
   const t = useT();
   const config = useKitStore((s) => s.design.pecas[peca]);
+  const corte = useKitStore((s) => s.design.corte ?? 'raglan');
   const setCorZona = useKitStore((s) => s.setCorZona);
   const setCorCamada = useKitStore((s) => s.setCorCamada);
-  const estampa = estampaDemoPorId(peca, config.estampaId);
+  const estampa = estampaDoMotor(peca, config.estampaId);
 
   return (
     <div className="rounded-lg border bg-card p-3 shadow-sm">
@@ -373,7 +323,7 @@ export function PainelCores({ peca }: { peca: PecaKit }) {
       </p>
 
       <div className="mt-2.5 flex flex-wrap gap-3">
-        {moldeDemo(peca, 'frente', estampa.golaEstilo).zonas.filter((zona) => !zona.segue).map((zona) => (
+        {zonasDaPeca(peca, corte).filter((zona) => !zona.segue).map((zona) => (
           <Swatch
             key={zona.id}
             label={t(zona.nome)}
@@ -393,6 +343,7 @@ export function PainelCores({ peca }: { peca: PecaKit }) {
           />
         ))}
       </div>
+
     </div>
   );
 }

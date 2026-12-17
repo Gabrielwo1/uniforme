@@ -9,9 +9,9 @@ import { isSupabaseConfigured } from '@/lib/supabase';
 import { downloadText } from '@/lib/download';
 import { cn } from '@/lib/utils';
 import { linkEmail, linkWhatsApp } from '@/lib/whatsapp';
-import { estampaDemoPorId, moldeDemo } from '@/lib/kitDemo';
+import { estampaDoMotor, zonasDaPeca } from '@/lib/motor/catalogo';
 import { fontePorId, localPorId } from '@/lib/kitLocais';
-import { PECAS_KIT, PECA_LABEL, type PecaKit } from '@/types/kit';
+import { CORTE_LABEL, PECAS_KIT, PECA_LABEL, type PecaKit } from '@/types/kit';
 import type { KitOrderItem, LinhaOrcamento } from '@/types/kitOrder';
 import { CustomerForm, isCustomerValid } from '../CustomerForm';
 import { Button } from '../ui/button';
@@ -352,8 +352,9 @@ function FichaTecnica({ item }: { item: KitOrderItem }) {
       {PECAS_KIT.map((peca) => {
         const config = item.design.pecas[peca];
         if (!config) return null;
-        const estampa = estampaDemoPorId(peca, config.estampaId);
-        const zonas = moldeDemo(peca, 'frente', estampa.golaEstilo).zonas.filter((z) => !z.segue);
+        const estampa = estampaDoMotor(peca, config.estampaId);
+        const corte = item.design.corte ?? 'raglan';
+        const zonas = zonasDaPeca(peca, corte).filter((z) => !z.segue);
         return (
           <div key={peca} className="rounded-md border p-2.5">
             <p className="text-[11px] font-bold uppercase tracking-wide text-muted-foreground">
@@ -361,6 +362,7 @@ function FichaTecnica({ item }: { item: KitOrderItem }) {
             </p>
             <p className="text-sm font-bold">
               {t(estampa.nome)} · {estampa.codModelo}
+              {peca === 'camisola' && ` · ${t(CORTE_LABEL[corte])}`}
             </p>
             <div className="mt-2 flex flex-wrap gap-2">
               {zonas.map((zona) => (

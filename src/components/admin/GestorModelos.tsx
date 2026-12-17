@@ -7,6 +7,7 @@ import {
   EyeOff,
   FileUp,
   Loader2,
+  Palette,
   Save,
   Trash2,
   X,
@@ -23,7 +24,6 @@ import {
   type MoldeConvertido,
   type CorteCamisola,
 } from '@/lib/converterMolde';
-import { estampaDePrevia } from '@/lib/kitReal';
 import { corteComArte, moldeDemo } from '@/lib/kitDemo';
 import type { Estampa, PecaConfig } from '@/types/kit';
 import { CamadaFixa } from '../kit/CamadaFixa';
@@ -32,6 +32,8 @@ import { LADOS_KIT, LADO_LABEL, PECAS_KIT, PECA_LABEL, type PecaKit } from '@/ty
 import { cn } from '@/lib/utils';
 import { Button } from '../ui/button';
 import { Espera } from './PainelKpis';
+import { LigarCores, PreviaCamisola } from './LigarCores';
+import { corteDoEstilo } from '@/lib/motor/catalogo';
 
 /**
  * Inserir modelos novos.
@@ -83,6 +85,8 @@ export function GestorModelos() {
   // sem escolha por omissão: a pergunta é feita em cada modelo novo
   const [camiseta, setCamiseta] = useState<Camiseta | null>(null);
   const [guardados, setGuardados] = useState<KitTemplateRow[] | null>(null);
+  // pop-up de confirmação das cores do modelo que acabou de subir
+  const [aLigar, setALigar] = useState(false);
 
   const recarregar = () => admin.modelos(codigo).then(setGuardados);
   useEffect(() => {
@@ -213,9 +217,24 @@ export function GestorModelos() {
               camiseta={camiseta}
               estado={pecas[peca]}
               onEstado={(e) => setPecas((v) => ({ ...v, [peca]: e }))}
+              aLigar={() => setALigar(true)}
             />
           ))}
         </div>
+
+        {aLigar && pecas.camisola.fase === 'pronto' && camiseta && (
+          <LigarCores
+            nome={nome}
+            cod={codModelo}
+            modelo={pecas.camisola.modelo}
+            corte={camiseta === 'padrao' ? 'redonda' : camiseta}
+            aFechar={() => setALigar(false)}
+            aConfirmar={(modelo) => {
+              setPecas((v) => (v.camisola.fase === 'pronto' ? { ...v, camisola: { ...v.camisola, modelo } } : v));
+              setALigar(false);
+            }}
+          />
+        )}
 
         <div className="flex flex-wrap items-center gap-2 border-t pt-3">
           <Button onClick={guardar} disabled={!podeGuardar || aGuardar}>
@@ -258,11 +277,14 @@ function ZonaDaPeca({
   camiseta,
   estado,
   onEstado,
+  aLigar,
 }: {
   peca: PecaKit;
   camiseta: Camiseta | null;
   estado: Estado;
   onEstado: (e: Estado) => void;
+  /** Abre o pop-up de confirmação das cores (só a camisola, e só se o desenho trouxer cores). */
+  aLigar: () => void;
 }) {
   const [sobre, setSobre] = useState(false);
 
@@ -276,6 +298,8 @@ function ZonaDaPeca({
         corte: peca === 'camisola' && camiseta ? corteDe(camiseta) : undefined,
       });
       onEstado({ fase: 'pronto', modelo, ficheiro, texto, trocado });
+      // depois de subir, o cliente confirma o que é cada cor (base, camadas, mangas…)
+      if (peca === 'camisola' && ((modelo.frente ?? modelo.verso)?.camadas.length ?? 0) > 0) aLigar();
     } catch (e) {
       onEstado({
         fase: 'erro',
@@ -372,6 +396,7 @@ function ZonaDaPeca({
           peca={peca}
           camiseta={camiseta}
           aTrocar={() => converter(estado.texto, estado.ficheiro, !estado.trocado)}
+          aLigar={aLigar}
         />
       )}
     </div>
@@ -386,39 +411,39 @@ function Resultado({
   peca,
   camiseta,
   aTrocar,
+  aLigar,
 }: {
   modelo: ModeloConvertido;
   ficheiro: string;
   peca: PecaKit;
   camiseta: Camiseta | null;
   aTrocar: () => void;
+  aLigar: () => void;
 }) {
   const { frente, verso } = modelo;
   const avisos = [...new Set([...modelo.avisos, ...(frente?.avisos ?? []), ...(verso?.avisos ?? [])])];
   const camadas = (frente ?? verso)!.camadas;
   const zonas = (frente ?? verso)!.coresZonas;
-  const estampa =
-    peca === 'camisola' && camiseta ? estampaDePrevia(modelo, corteDe(camiseta) ?? null) : undefined;
   const kb = Math.round(((frente ? pesoAproximado(frente) : 0) + (verso ? pesoAproximado(verso) : 0)) / 1024);
 
   return (
     <div className="space-y-2">
       <p className="truncate text-[11px] font-semibold">{ficheiro}</p>
 
-      <div className="grid grid-cols-2 gap-1.5">
-        {LADOS_KIT.map((lado) =>
-          estampa && camiseta && modelo[lado] ? (
-            <div key={lado} className="space-y-0.5">
-              <div className="rounded-md border bg-muted/40">
-                <NoBoneco lado={lado} camiseta={camiseta} estampa={estampa} />
-              </div>
-              <p className="text-center text-[10px] font-semibold text-muted-foreground">{LADO_LABEL[lado]}</p>
-            </div>
-          ) : (
+      {peca === 'camisola' && camiseta ? (
+        <PreviaCamisola modelo={modelo} cod="000" nome="Prévia" corte={camiseta === 'padrao' ? 'redonda' : camiseta} />
+      ) : (
+        <div className="grid grid-cols-2 gap-1.5">
+          {LADOS_KIT.map((lado) => (
             <PreviaLado key={lado} lado={lado} molde={modelo[lado]} />
-          ),
-        )}
-      </div>
+          ))}
+        </div>
+      )}
+      {peca === 'camisola' && camadas.length > 0 && (
+        <Button size="sm" variant="outline" className="w-full" onClick={aLigar}>
+          <Palette /> Confirmar as cores
+        </Button>
+      )}
       {frente && verso && (
         <button
           onClick={aTrocar}
@@ -541,6 +566,8 @@ function ListaGuardados({
 }) {
   const codigo = useAdminStore((s) => s.codigo)!;
   const apagar = (id: string) => admin.apagarModelo(codigo, id).then(aoMudar);
+  // tema cujas cores se estão a confirmar (modelo já guardado)
+  const [aLigar, setALigar] = useState<string | null>(null);
   const porTema = new Map<string, KitTemplateRow[]>();
   for (const l of linhas) {
     porTema.set(l.cod_modelo, [...(porTema.get(l.cod_modelo) ?? []), l]);
@@ -555,7 +582,23 @@ function ListaGuardados({
             <span className="rounded-full bg-muted px-2 py-0.5 text-[10px] font-bold">
               Cód. {cod}
             </span>
+            {pecas.some((p) => p.peca === 'camisola' && p.camadas.length > 0) && (
+              <Button size="sm" variant="outline" className="ml-auto h-7" onClick={() => setALigar(cod)}>
+                <Palette /> Confirmar as cores
+              </Button>
+            )}
           </div>
+
+          {aLigar === cod && (
+            <LigarGuardado
+              linhas={pecas.filter((p) => p.peca === 'camisola')}
+              aFechar={() => setALigar(null)}
+              aGuardado={() => {
+                setALigar(null);
+                aoMudar();
+              }}
+            />
+          )}
 
           <div className="mt-2 flex flex-wrap gap-2">
             {pecas.map((p) => (
@@ -606,5 +649,60 @@ function ListaGuardados({
         </div>
       ))}
     </div>
+  );
+}
+
+/** Pop-up de confirmação das cores de um modelo JÁ guardado: lê as linhas da camisola (frente e verso),
+    deixa ligar as cores e volta a gravar cada lado. */
+function LigarGuardado({
+  linhas,
+  aFechar,
+  aGuardado,
+}: {
+  linhas: KitTemplateRow[];
+  aFechar: () => void;
+  aGuardado: () => void;
+}) {
+  const codigo = useAdminStore((s) => s.codigo)!;
+  const frente = linhas.find((l) => l.lado === 'frente');
+  const verso = linhas.find((l) => l.lado === 'verso');
+  const molde = (l?: KitTemplateRow): MoldeConvertido | null =>
+    l ? { quadro: l.quadro, corFundo: l.cor_fundo, camadas: l.camadas, avisos: [], coresZonas: l.cores_zonas } : null;
+  const modelo: ModeloConvertido = { frente: molde(frente), verso: molde(verso), avisos: [] };
+  const base = (frente ?? verso)!;
+
+  const gravar = async (novo: ModeloConvertido) => {
+    try {
+      for (const l of [frente, verso]) {
+        const m = l && novo[l.lado];
+        if (!l || !m) continue;
+        await admin.guardarModelo(codigo, {
+          cod_modelo: l.cod_modelo,
+          nome: l.nome,
+          peca: l.peca,
+          lado: l.lado,
+          quadro: l.quadro,
+          cor_fundo: m.corFundo,
+          camadas: m.camadas,
+          cores_zonas: m.coresZonas,
+          gola_estilo: l.gola_estilo ?? null,
+        });
+      }
+      toast.success(`Cores de ${base.nome} confirmadas.`);
+      aGuardado();
+    } catch (e) {
+      toast.error(`Não foi possível guardar: ${(e as Error).message}`);
+    }
+  };
+
+  return (
+    <LigarCores
+      nome={base.nome}
+      cod={base.cod_modelo}
+      modelo={modelo}
+      corte={corteDoEstilo(base.gola_estilo)}
+      aFechar={aFechar}
+      aConfirmar={gravar}
+    />
   );
 }

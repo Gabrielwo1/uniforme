@@ -1,4 +1,3 @@
-import { useAjustesStore } from '@/lib/ajustes';
 import { useEffect, useState } from 'react';
 import { ArrowLeft, BadgePlus, ClipboardList, Moon, Palette, Plus, RotateCcw, Shirt, Sun, Type } from 'lucide-react';
 import logoUrl from '@/assets/kypzl-logo.png';
@@ -6,7 +5,8 @@ import { toast } from 'sonner';
 import { useFlowStore } from '@/store/useFlowStore';
 import { useKitStore } from '@/store/useKitStore';
 import { useTemaStore } from '@/store/useTemaStore';
-import { estampaDemoPorId } from '@/lib/kitDemo';
+import { estampaDoMotor, estampasDoMotor, modeloInicial, precarregarMotor, useVersaoCatalogo } from '@/lib/motor/catalogo';
+import { carregarLegados } from '@/lib/motor/legados';
 import { useKitOrderStore } from '@/store/useKitOrderStore';
 import { PECAS_KIT } from '@/types/kit';
 import { cn } from '@/lib/utils';
@@ -79,7 +79,7 @@ export function KitLab() {
 
   /** Nome do conjunto = tema da camisola, que é quem manda no visual. */
   const adicionarAoCarrinho = () => {
-    const estampa = estampaDemoPorId('camisola', design.pecas.camisola.estampaId);
+    const estampa = estampaDoMotor('camisola', design.pecas.camisola.estampaId);
     const nome = `${estampa.nome} · ${estampa.codModelo}`;
     adicionar(design, nome);
     toast.success(t('{nome} adicionado ao orçamento', { nome }), {
@@ -97,28 +97,29 @@ export function KitLab() {
     useFlowStore.getState().goToKitCheckout();
   };
 
-  // A estampa real pesa ~3 MB de vetores: entra por import dinâmico para não
-  // carregar com o app. Depois de registada, `reset` torna-a a seleção.
+  // O motor do designer é código, mas o jogador e as sombras são imagens (~700 KB): ficam
+  // todas em cache antes de mostrar o simulador, para nada aparecer aos bocados.
   const [prontas, setProntas] = useState(false);
   useEffect(() => {
     let vivo = true;
-    import('@/lib/kitReal').then(async ({ registarReais, registarDaBaseDeDados }) => {
-      if (!vivo) return;
-      registarReais();
-      // os do painel de administração entram a seguir; se a rede falhar,
-      // ficam os que vieram no código e o simulador abre na mesma
-      await Promise.all([
-        registarDaBaseDeDados(),
-        useAjustesStore.getState().carregar(), // ajustes da prancheta publicados no admin
-      ]);
-      if (!vivo) return;
-      reset();
-      setProntas(true);
+    // a galeria só tem os modelos que a KYPZL inseriu (pesam megabytes): o simulador espera por
+    // eles, até 12 s — se a rede demorar mais, abre e eles entram quando chegarem
+    const limite = new Promise<void>((r) => setTimeout(r, 12000));
+    Promise.all([Promise.race([carregarLegados(), limite]), precarregarMotor()]).then(() => {
+      if (vivo) setProntas(true);
     });
     return () => {
       vivo = false;
     };
-  }, [reset]);
+  }, []);
+
+  // se o modelo escolhido já não existe (o de arranque, quando os do cliente chegam depois), troca para o inicial
+  const versaoCatalogo = useVersaoCatalogo();
+  useEffect(() => {
+    const st = useKitStore.getState();
+    const id = st.design.pecas.camisola.estampaId;
+    if (!estampasDoMotor('camisola').some((e) => e.id === id)) st.setEstampa('camisola', modeloInicial());
+  }, [versaoCatalogo]);
 
   // A tela de carregamento fica ATÉ ambos: os temas prontos E ~3 s passados
   // (pedido do cliente — apresenta a marca e não pisca em cache quente).

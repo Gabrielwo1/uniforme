@@ -1,6 +1,6 @@
-import { estampaDemoPorId } from './kitDemo';
+import { estampaDoMotor, zonasDaPeca } from './motor/catalogo';
 import { fontePorId, localPorId } from './kitLocais';
-import { PECAS_KIT, PECA_LABEL } from '@/types/kit';
+import { CORTE_LABEL, PECAS_KIT, PECA_LABEL } from '@/types/kit';
 import type { KitOrderItem } from '@/types/kitOrder';
 import type { OrderCustomer } from '@/types/order';
 
@@ -31,16 +31,18 @@ function linhasDoConjunto(item: KitOrderItem): string[] {
     if (!config) continue;
     const orc = item.linhas?.[peca];
     if (orc && !orc.incluida) continue; // desmarcada = fora do orçamento
-    const estampa = estampaDemoPorId(peca, config.estampaId);
+    const estampa = estampaDoMotor(peca, config.estampaId);
+    const corte = item.design.corte ?? 'raglan';
     const cores = [
       ...estampa.camadas.map((c) => config.cores[c.id] ?? c.corPadrao),
-      config.coresZonas.corpo ?? estampa.corBasePadrao,
+      ...zonasDaPeca(peca, corte).map((z) => config.coresZonas[z.id] ?? z.corPadrao),
     ];
     // as cores repetem-se muito entre camadas: mostrar a mesma três vezes
     // só gasta caracteres
     const unicas = [...new Set(cores.map((c) => c.toUpperCase()))];
     const qtd = orc?.quantidade ?? item.quantidade;
-    linhas.push(`   ${qtd}× ${PECA_LABEL[peca]}: ${estampa.nome} · ${unicas.join(' ')}`);
+    const modelo = peca === 'camisola' ? `${estampa.codModelo} ${CORTE_LABEL[corte]}` : estampa.nome;
+    linhas.push(`   ${qtd}× ${PECA_LABEL[peca]}: ${modelo} · ${unicas.join(' ')}`);
   }
 
   for (const a of item.design.aplicacoes ?? []) {
