@@ -102,6 +102,8 @@ export function GestorModelos() {
     if (atual.fase !== 'pronto') return;
     const modelo = await converterModelo(atual.texto, { camisola: true, trocar: atual.trocado, corte: corteDe(c) });
     setPecas((v) => ({ ...v, camisola: { ...atual, modelo } }));
+    // a conversão recomeça do ficheiro (as cores já confirmadas perdem-se): pergunta outra vez
+    if (((modelo.frente ?? modelo.verso)?.camadas.length ?? 0) > 0) setALigar(true);
   };
 
   const limpar = () => {
@@ -693,6 +695,8 @@ function LigarGuardado({
           cores_zonas: m.coresZonas,
           gola_estilo: l.gola_estilo ?? null,
         });
+        // a gravação do servidor deixa a linha ativa: quem estava escondida do simulador volta a ficar
+        if (!l.enabled) await admin.alternarModelo(codigo, l.id, false);
       }
       toast.success(`Cores de ${base.nome} confirmadas.`);
       aGuardado();
